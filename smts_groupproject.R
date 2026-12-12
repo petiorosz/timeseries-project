@@ -1,4 +1,5 @@
-setwd("~/corvinus/semester5/Statistical Methods for Time Series Analysis/groupproject")
+#setwd("~/corvinus/semester5/Statistical Methods for Time Series Analysis/groupproject")
+setwd("C:/Users/david/OneDrive - Corvinus University of Budapest/Class documents/5. Semester/Statistical methods for Time Series/timeseries-project-main")
 rm(list = ls())    # delete all variables from memory
 cat("\014")    # clean result window (Ctrl + L
 
@@ -35,5 +36,301 @@ plot(eu_ng_ts[,2])
 
 par(mfrow = c(1,1))
 
-#
+# ==============================================================================
+# 1. Log Transformation & OLS Monthly Seasonal Adjustment ======================
+# ==============================================================================
+library(urca)
+library(forecast)
 
+# Natural logarithms (linearizes trends & makes seasonality additive)
+l_hun <- log(hun_elec_ts[, 2])
+l_fin <- log(fin_elec_ts[, 2])
+l_ita <- log(ita_elec_ts[, 2])
+l_ng  <- log(eu_ng_ts[, 2])
+
+# OLS regressions on 11 monthly dummies (Dec = base month)
+sa_hun   <- lm(l_hun ~ seasonaldummy(l_hun))
+l_hun_SA <- ts(resid(sa_hun) + sa_hun$coefficients[1], start = c(2015, 1), frequency = 12)
+
+sa_fin   <- lm(l_fin ~ seasonaldummy(l_fin))
+l_fin_SA <- ts(resid(sa_fin) + sa_fin$coefficients[1], start = c(2015, 1), frequency = 12)
+
+sa_ita   <- lm(l_ita ~ seasonaldummy(l_ita))
+l_ita_SA <- ts(resid(sa_ita) + sa_ita$coefficients[1], start = c(2015, 1), frequency = 12)
+
+sa_ng    <- lm(l_ng ~ seasonaldummy(l_ng))
+l_ng_SA  <- ts(resid(sa_ng) + sa_ng$coefficients[1],   start = c(2015, 1), frequency = 12)
+
+# First log-differences of seasonally adjusted series
+dl_hun_SA <- diff(l_hun_SA)
+dl_fin_SA <- diff(l_fin_SA)
+dl_ita_SA <- diff(l_ita_SA)
+dl_ng_SA  <- diff(l_ng_SA)
+
+# ==============================================================================
+# 2. Visual & Correlogram Inspection (Workflow 1, Step 1.1) ====================
+# ==============================================================================
+par(mfrow = c(2, 2))
+plot.ts(l_hun_SA, main = "Hungary Log Elec (SA)", ylab = "ln(EUR/MWh)")
+plot.ts(l_fin_SA, main = "Finland Log Elec (SA)", ylab = "ln(EUR/MWh)")
+plot.ts(l_ita_SA, main = "Italy Log Elec (SA)",   ylab = "ln(EUR/MWh)")
+plot.ts(l_ng_SA,  main = "EU Log Gas (SA)",       ylab = "ln(USD/MMBtu)")
+par(mfrow = c(1, 1))
+
+ggAcf(l_hun_SA); ggPacf(l_hun_SA)
+ggAcf(l_fin_SA); ggPacf(l_fin_SA)
+ggAcf(l_ita_SA); ggPacf(l_ita_SA)
+ggAcf(l_ng_SA);  ggPacf(l_ng_SA)
+
+# ==============================================================================
+# 3. Unit Root & Stationarity Tests in LEVELS (Steps 1.2 & 1.4) ================
+# ==============================================================================
+# Sequential ADF protocol: start with "trend" -> check tt in @testreg -> "drift" -> "none"
+
+# --- HUNGARY (Levels) ---
+adf_hun_tr <- urca::ur.df(l_hun_SA, type = "trend", lags = 12, selectlags = "BIC")
+summary(adf_hun_tr)
+#trend not significant, onto drift
+
+adf_hun_dr <- urca::ur.df(l_hun_SA, type = "drift", lags = 12, selectlags = "BIC")
+summary(adf_hun_dr)
+#intercept not significant, none
+
+adf_hun_no <- urca::ur.df(l_hun_SA, type = "none",  lags = 12, selectlags = "BIC")
+summary(adf_hun_no)
+#highly non stationary
+
+summary(urca::ur.kpss(l_hun_SA, type = "tau"))
+#strong cofirmatiojn for non stationarity
+
+summary(urca::ur.kpss(l_hun_SA, type = "mu"))
+#even more
+
+#Hungary in levels is not stationary
+
+
+# --- FINLAND (Levels) ---
+adf_fin_tr <- urca::ur.df(l_fin_SA, type = "trend", lags = 12, selectlags = "BIC")
+summary(adf_fin_tr)
+#trend not signif
+
+adf_fin_dr <- urca::ur.df(l_fin_SA, type = "drift", lags = 12, selectlags = "BIC")
+summary(adf_fin_dr)
+#intercept signifant, seems to be signif at 5%, but not at 1%
+
+adf_fin_no <- urca::ur.df(l_fin_SA, type = "none",  lags = 12, selectlags = "BIC")
+summary(adf_fin_no)
+#none version shows strong non stationarity, this is my final pick
+
+summary(urca::ur.kpss(l_fin_SA, type = "tau"))
+#non stationary
+
+summary(urca::ur.kpss(l_fin_SA, type = "mu"))
+#also
+
+#Finland in levels is not stationary
+
+# --- ITALY (Levels) ---
+adf_ita_tr <- urca::ur.df(l_ita_SA, type = "trend", lags = 12, selectlags = "BIC")
+summary(adf_ita_tr)
+#trend not signif
+
+adf_ita_dr <- urca::ur.df(l_ita_SA, type = "drift", lags = 12, selectlags = "BIC")
+summary(adf_ita_dr)
+#intercept not signif
+
+adf_ita_no <- urca::ur.df(l_ita_SA, type = "none",  lags = 12, selectlags = "BIC")
+summary(adf_ita_no)
+#strong non stationarity
+
+summary(urca::ur.kpss(l_ita_SA, type = "tau"))
+#strong non stationarity
+
+summary(urca::ur.kpss(l_ita_SA, type = "mu"))
+
+#Italy in levels is not stationary
+
+# --- EU NATURAL GAS (Levels) ---
+adf_ng_tr <- urca::ur.df(l_ng_SA, type = "trend", lags = 12, selectlags = "BIC")
+summary(adf_ng_tr)
+#trend not signif
+
+adf_ng_dr <- urca::ur.df(l_ng_SA, type = "drift", lags = 12, selectlags = "BIC")
+summary(adf_ng_dr)
+#intercept not signif
+
+adf_ng_no <- urca::ur.df(l_ng_SA, type = "none",  lags = 12, selectlags = "BIC")
+summary(adf_ng_no)
+#strong non statinarity
+
+summary(urca::ur.kpss(l_ng_SA, type = "tau"))
+#stroong non stationarity
+
+summary(urca::ur.kpss(l_ng_SA, type = "mu"))
+
+# ==============================================================================
+# 4. Unit Root & Stationarity Tests in FIRST DIFFERENCES (Confirming I(1)) =====
+# ==============================================================================
+
+# --- HUNGARY (First Differences) ---
+dadf_hun_dr <- urca::ur.df(dl_hun_SA, type = "drift", lags = 12, selectlags = "BIC")
+summary(dadf_hun_dr)
+#intercept not signif
+
+dadf_hun_no <- urca::ur.df(dl_hun_SA, type = "none",  lags = 12, selectlags = "BIC")
+summary(dadf_hun_no)
+#Stationary af
+
+summary(urca::ur.kpss(dl_hun_SA, type = "mu"))
+#also
+
+#Hungary in differences is stationary
+
+# --- FINLAND (First Differences) ---
+dadf_fin_dr <- urca::ur.df(dl_fin_SA, type = "drift", lags = 12, selectlags = "BIC")
+summary(dadf_fin_dr)
+#intercept not signif
+
+dadf_fin_no <- urca::ur.df(dl_fin_SA, type = "none",  lags = 12, selectlags = "BIC")
+summary(dadf_fin_no)
+#Stationary af
+
+summary(urca::ur.kpss(dl_fin_SA, type = "mu"))
+#also
+
+#Finland in differences is stationary
+
+# --- ITALY (First Differences) ---
+dadf_ita_dr <- urca::ur.df(dl_ita_SA, type = "drift", lags = 12, selectlags = "BIC")
+summary(dadf_ita_dr)
+#intercept not signif
+
+
+dadf_ita_no <- urca::ur.df(dl_ita_SA, type = "none",  lags = 12, selectlags = "BIC")
+summary(dadf_ita_no)
+#Stationary af
+
+
+summary(urca::ur.kpss(dl_ita_SA, type = "mu"))
+#Stationary af
+
+
+# --- EU NATURAL GAS (First Differences) ---
+dadf_ng_dr <- urca::ur.df(dl_ng_SA, type = "drift", lags = 12, selectlags = "BIC")
+summary(dadf_ng_dr)
+#intercept not signif
+
+dadf_ng_no <- urca::ur.df(dl_ng_SA, type = "none",  lags = 12, selectlags = "BIC")
+summary(dadf_ng_no)
+#Stationary af
+
+
+summary(urca::ur.kpss(dl_ng_SA, type = "mu"))
+#also stationary
+
+#Since for all levels we have non stationarity and for all differences we have stationarity,
+#all our variables are integrated of order 1
+
+# ==============================================================================
+# 5. Presentation Visualizations (ggplot2) =====================================
+# ==============================================================================
+library(ggplot2)
+
+# --- 5.1 All Four Seasonally Adjusted Log Series Together ---
+df_levels_sa <- rbind(
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_hun_SA)),
+             Series = "Hungary Electricity (ln EUR/MWh)", Value = as.numeric(l_hun_SA)),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_fin_SA)),
+             Series = "Finland Electricity (ln EUR/MWh)", Value = as.numeric(l_fin_SA)),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_ita_SA)),
+             Series = "Italy Electricity (ln EUR/MWh)",   Value = as.numeric(l_ita_SA)),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_ng_SA)),
+             Series = "EU Natural Gas (ln USD/MMBtu)",    Value = as.numeric(l_ng_SA))
+)
+
+p_all_levels <- ggplot(df_levels_sa, aes(x = Date, y = Value, color = Series)) +
+  geom_line(linewidth = 0.85) +
+  scale_color_manual(values = c(
+    "Hungary Electricity (ln EUR/MWh)" = "#D55E00",
+    "Finland Electricity (ln EUR/MWh)" = "#0072B2",
+    "Italy Electricity (ln EUR/MWh)"   = "#009E73",
+    "EU Natural Gas (ln USD/MMBtu)"    = "#333333"
+  )) +
+  labs(
+    title = "Seasonally Adjusted Log Energy Prices (2015–2026)",
+    subtitle = "Wholesale electricity prices vs. EU natural gas benchmark (OLS monthly dummy adjusted)",
+    x = NULL,
+    y = "Log Price",
+    color = NULL
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom")
+
+print(p_all_levels)
+
+# --- 5.2 Seasonal Adjustment Check: Unadjusted vs. Seasonally Adjusted ---
+df_sa_check <- rbind(
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_hun)),
+             Series = "Hungary Electricity", Type = "Unadjusted (Log)", Value = as.numeric(l_hun)),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_hun_SA)),
+             Series = "Hungary Electricity", Type = "Seasonally Adjusted (OLS)", Value = as.numeric(l_hun_SA)),
+  
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_fin)),
+             Series = "Finland Electricity", Type = "Unadjusted (Log)", Value = as.numeric(l_fin)),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_fin_SA)),
+             Series = "Finland Electricity", Type = "Seasonally Adjusted (OLS)", Value = as.numeric(l_fin_SA)),
+  
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_ita)),
+             Series = "Italy Electricity", Type = "Unadjusted (Log)", Value = as.numeric(l_ita)),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_ita_SA)),
+             Series = "Italy Electricity", Type = "Seasonally Adjusted (OLS)", Value = as.numeric(l_ita_SA)),
+  
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_ng)),
+             Series = "EU Natural Gas", Type = "Unadjusted (Log)", Value = as.numeric(l_ng)),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_ng_SA)),
+             Series = "EU Natural Gas", Type = "Seasonally Adjusted (OLS)", Value = as.numeric(l_ng_SA))
+)
+
+p_sa_check <- ggplot(df_sa_check, aes(x = Date, y = Value, color = Type, linetype = Type)) +
+  geom_line(linewidth = 0.75) +
+  facet_wrap(~ Series, scales = "free_y", ncol = 2) +
+  scale_color_manual(values = c("Unadjusted (Log)" = "#999999", "Seasonally Adjusted (OLS)" = "#0072B2")) +
+  scale_linetype_manual(values = c("Unadjusted (Log)" = "dashed", "Seasonally Adjusted (OLS)" = "solid")) +
+  labs(
+    title = "Seasonal Adjustment Verification (OLS Monthly Dummies)",
+    subtitle = "Comparing raw log series against deseasonalized series (December baseline)",
+    x = NULL,
+    y = "Log Price",
+    color = NULL,
+    linetype = NULL
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom")
+
+print(p_sa_check)
+
+# --- 5.3 Cleaned-Up Differenced Stationary Series (First Log-Differences) ---
+df_diffs <- rbind(
+  data.frame(Date = seq.Date(as.Date("2015-02-01"), by = "month", length.out = length(dl_hun_SA)),
+             Series = "Hungary Electricity (d.ln SA)", Value = as.numeric(dl_hun_SA)),
+  data.frame(Date = seq.Date(as.Date("2015-02-01"), by = "month", length.out = length(dl_fin_SA)),
+             Series = "Finland Electricity (d.ln SA)", Value = as.numeric(dl_fin_SA)),
+  data.frame(Date = seq.Date(as.Date("2015-02-01"), by = "month", length.out = length(dl_ita_SA)),
+             Series = "Italy Electricity (d.ln SA)",   Value = as.numeric(dl_ita_SA)),
+  data.frame(Date = seq.Date(as.Date("2015-02-01"), by = "month", length.out = length(dl_ng_SA)),
+             Series = "EU Natural Gas (d.ln SA)",       Value = as.numeric(dl_ng_SA))
+)
+
+p_diffs <- ggplot(df_diffs, aes(x = Date, y = Value)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "#666666") +
+  geom_line(color = "#1B4F72", linewidth = 0.7) +
+  facet_wrap(~ Series, scales = "free_y", ncol = 2) +
+  labs(
+    title = "Stationary First Log-Differences of Seasonally Adjusted Series",
+    subtitle = "Monthly log growth rates (I(0) verified via ADF and KPSS tests)",
+    x = NULL,
+    y = "First Log-Difference (Δ ln P)"
+  ) +
+  theme_minimal(base_size = 12)
+
+print(p_diffs)
