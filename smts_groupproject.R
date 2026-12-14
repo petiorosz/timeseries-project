@@ -7,9 +7,16 @@ cat("\014")    # clean result window (Ctrl + L
 
 library(readr)
 eu_natural_gas <- read_csv('PNGASEUUSDM.csv')
-eu_natural_gas <- eu_natural_gas[277:418,]
+eu_natural_gas <- eu_natural_gas[
+  eu_natural_gas$observation_date >= as.Date("2015-01-01") &
+  eu_natural_gas$observation_date <= as.Date("2026-10-01"),
+]
 eu_wholesale_electricity <- read_csv('european_wholesale_electricity_price_data_monthly.csv')
 View(eu_wholesale_electricity)
+eu_wholesale_electricity <- eu_wholesale_electricity[
+  eu_wholesale_electricity$Date >= as.Date("2015-01-01") &
+  eu_wholesale_electricity$Date <= as.Date("2026-10-01"),
+]
 
 finland_elec <- eu_wholesale_electricity[eu_wholesale_electricity$Country == "Finland",]
 finland_elec <- finland_elec[,3:4]
@@ -22,10 +29,10 @@ italy_elec <- italy_elec[,3:4]
 
 # Time Series Plots ============================================================
 
-hun_elec_ts <- ts(hungary_elec, start = c(2015,1),frequency = 12)
-fin_elec_ts <- ts(finland_elec, start = c(2015,1),frequency = 12)
-ita_elec_ts <- ts(italy_elec, start = c(2015,1),frequency = 12)
-eu_ng_ts <- ts(eu_natural_gas, start = c(2015,1), frequency = 12)
+hun_elec_ts <- ts(hungary_elec, start = c(2015,1), end = c(2026,10), frequency = 12)
+fin_elec_ts <- ts(finland_elec, start = c(2015,1), end = c(2026,10), frequency = 12)
+ita_elec_ts <- ts(italy_elec, start = c(2015,1), end = c(2026,10), frequency = 12)
+eu_ng_ts <- ts(eu_natural_gas, start = c(2015,1), end = c(2026,10), frequency = 12)
 
 par(mfrow = c(2, 2))
 
@@ -334,3 +341,49 @@ p_diffs <- ggplot(df_diffs, aes(x = Date, y = Value)) +
   theme_minimal(base_size = 12)
 
 print(p_diffs)
+
+# --- 5.4 Side-by-Side Raw Levels vs. Natural Logs ---
+df_raw_log <- rbind(
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_hun)),
+             Country = "Hungary", Panel = "Hungary Electricity (EUR/MWh)",    Value = as.numeric(hun_elec_ts[, 2])),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_hun)),
+             Country = "Hungary", Panel = "Hungary Electricity (ln EUR/MWh)", Value = as.numeric(l_hun)),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_fin)),
+             Country = "Finland", Panel = "Finland Electricity (EUR/MWh)",    Value = as.numeric(fin_elec_ts[, 2])),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_fin)),
+             Country = "Finland", Panel = "Finland Electricity (ln EUR/MWh)", Value = as.numeric(l_fin)),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_ita)),
+             Country = "Italy",   Panel = "Italy Electricity (EUR/MWh)",      Value = as.numeric(ita_elec_ts[, 2])),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_ita)),
+             Country = "Italy",   Panel = "Italy Electricity (ln EUR/MWh)",   Value = as.numeric(l_ita)),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_ng)),
+             Country = "EU Gas",  Panel = "EU Natural Gas (USD/MMBtu)",       Value = as.numeric(eu_ng_ts[, 2])),
+  data.frame(Date = seq.Date(as.Date("2015-01-01"), by = "month", length.out = length(l_ng)),
+             Country = "EU Gas",  Panel = "EU Natural Gas (ln USD/MMBtu)",    Value = as.numeric(l_ng))
+)
+
+df_raw_log$Panel <- factor(df_raw_log$Panel, levels = c(
+  "Hungary Electricity (EUR/MWh)", "Hungary Electricity (ln EUR/MWh)",
+  "Finland Electricity (EUR/MWh)", "Finland Electricity (ln EUR/MWh)",
+  "Italy Electricity (EUR/MWh)",   "Italy Electricity (ln EUR/MWh)",
+  "EU Natural Gas (USD/MMBtu)",    "EU Natural Gas (ln USD/MMBtu)"
+))
+
+p_raw_vs_log <- ggplot(df_raw_log, aes(x = Date, y = Value, color = Country)) +
+  geom_line(linewidth = 0.75, show.legend = FALSE) +
+  facet_wrap(~ Panel, scales = "free_y", ncol = 2) +
+  scale_color_manual(values = c(
+    "Hungary" = "#D55E00",
+    "Finland" = "#0072B2",
+    "Italy"   = "#009E73",
+    "EU Gas"  = "#333333"
+  )) +
+  labs(
+    title = "Raw Price Levels vs. Natural Logs (Jan 2015–Oct 2026)",
+    subtitle = "Unadjusted monthly series (T = 142) | Left: raw levels, Right: natural logarithms",
+    x = NULL,
+    y = NULL
+  ) +
+  theme_minimal(base_size = 11)
+
+print(p_raw_vs_log)
