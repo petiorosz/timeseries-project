@@ -1,5 +1,5 @@
-#setwd("~/corvinus/semester5/Statistical Methods for Time Series Analysis/groupproject")
-setwd("C:/Users/david/OneDrive - Corvinus University of Budapest/Class documents/5. Semester/Statistical methods for Time Series/timeseries-project-main")
+setwd("~/corvinus/semester5/Statistical Methods for Time Series Analysis/groupproject")
+#setwd("C:/Users/david/OneDrive - Corvinus University of Budapest/Class documents/5. Semester/Statistical methods for Time Series/timeseries-project-main")
 rm(list = ls())    # delete all variables from memory
 cat("\014")    # clean result window (Ctrl + L
 
@@ -9,13 +9,13 @@ library(readr)
 eu_natural_gas <- read_csv('PNGASEUUSDM.csv')
 eu_natural_gas <- eu_natural_gas[
   eu_natural_gas$observation_date >= as.Date("2015-01-01") &
-  eu_natural_gas$observation_date <= as.Date("2026-10-01"),
+    eu_natural_gas$observation_date <= as.Date("2026-10-01"),
 ]
 eu_wholesale_electricity <- read_csv('european_wholesale_electricity_price_data_monthly.csv')
 View(eu_wholesale_electricity)
 eu_wholesale_electricity <- eu_wholesale_electricity[
   eu_wholesale_electricity$Date >= as.Date("2015-01-01") &
-  eu_wholesale_electricity$Date <= as.Date("2026-10-01"),
+    eu_wholesale_electricity$Date <= as.Date("2026-10-01"),
 ]
 
 finland_elec <- eu_wholesale_electricity[eu_wholesale_electricity$Country == "Finland",]
@@ -387,3 +387,200 @@ p_raw_vs_log <- ggplot(df_raw_log, aes(x = Date, y = Value, color = Country)) +
   theme_minimal(base_size = 11)
 
 print(p_raw_vs_log)
+
+
+# BOX-JENKINS ==================================================================
+# stationarity tests are done 
+
+## Model Selection and Diagnostics =============================================
+### Hungary --------------------------------------------------------------------
+library(gridExtra)
+p1 <- ggAcf(dl_hun_SA)
+p2 <- ggPacf(dl_hun_SA)
+grid.arrange(p1,p2,ncol=2)
+# not sure
+
+ar1 <- Arima(dl_hun_SA, c(1,0,0))
+ar2 <- Arima(dl_hun_SA, c(2,0,0))
+ma1 <- Arima(dl_hun_SA, c(0,0,1))
+ma2 <- Arima(dl_hun_SA, c(0,0,2))
+arma11 <- Arima(dl_hun_SA, c(1,0,1))
+arma12 <- Arima(dl_hun_SA, c(1,0,2))
+arma21 <- Arima(dl_hun_SA, c(2,0,1))
+arma22 <- Arima(dl_hun_SA, c(2,0,2))
+
+cbind(AIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22),
+      BIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22))
+
+# AIC and BIC both select AR(2)
+
+library(lmtest)
+library(tseries)
+
+coeftest(ar2) # coefs significant
+bgtest(resid(ar2) ~ 1, order = 8)
+# Cannot reject H0 of no autocorrelation
+
+jarque.bera.test(resid(ar2))
+hist(resid(ar2))
+# Jarque bera denies normality, however the plot suggests otherwise
+
+### Italy ----------------------------------------------------------------------
+p1 <- ggAcf(dl_ita_SA)
+p2 <- ggPacf(dl_ita_SA)
+grid.arrange(p1,p2,ncol=2)
+# maybe ar2 or ma2?
+
+ar1 <- Arima(dl_ita_SA, c(1,0,0))
+ar2 <- Arima(dl_ita_SA, c(2,0,0))
+ma1 <- Arima(dl_ita_SA, c(0,0,1))
+ma2 <- Arima(dl_ita_SA, c(0,0,2))
+arma11 <- Arima(dl_ita_SA, c(1,0,1))
+arma12 <- Arima(dl_ita_SA, c(1,0,2))
+arma21 <- Arima(dl_ita_SA, c(2,0,1))
+arma22 <- Arima(dl_ita_SA, c(2,0,2))
+
+cbind(AIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22),
+      BIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22))
+
+# AIC chooses arma22, ar1 or ma1, BIC chooses ar1 and ma1
+
+coeftest(ar1) # coef not significant
+bgtest(resid(ar1)~1, order = 8)
+# no remaining autocorrelation
+jarque.bera.test(resid(ar1))
+hist(resid(ar1)) # jarque bera rejects because of some outliers, but residuals normal
+
+coeftest(ma1) # coef not significant
+bgtest(resid(ma1)~1, order = 8)
+# no remaining autocorrelation
+jarque.bera.test(resid(ma1))
+hist(resid(ma1)) # same as before
+
+coeftest(arma22) # all coefs significant
+bgtest(resid(arma22)~1, order = 8)
+# no remaining autocorr
+jarque.bera.test(resid(arma22))
+hist(resid(arma22)) # once again looks normal, jb test only fails because of some outliers
+# --> go with arma22
+
+### Finland --------------------------------------------------------------------
+p1 <- ggAcf(dl_fin_SA)
+p2 <- ggPacf(dl_fin_SA)
+grid.arrange(p1,p2,ncol=2)
+# ar2,ma2,arma22 or some combination of these
+
+ar1 <- Arima(dl_fin_SA, c(1,0,0))
+ar2 <- Arima(dl_fin_SA, c(2,0,0))
+ma1 <- Arima(dl_fin_SA, c(0,0,1))
+ma2 <- Arima(dl_fin_SA, c(0,0,2))
+arma11 <- Arima(dl_fin_SA, c(1,0,1))
+arma12 <- Arima(dl_fin_SA, c(1,0,2))
+arma21 <- Arima(dl_fin_SA, c(2,0,1))
+arma22 <- Arima(dl_fin_SA, c(2,0,2))
+
+cbind(AIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22),
+      BIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22))
+# AIC suggests ar2, arma22 or arma21, BIC indicates ar2 or ma1
+
+coeftest(ar2) # all coefs signif
+bgtest(resid(ar2)~1, order = 8)
+# no remaining autocorr
+jarque.bera.test(resid(ar2))
+hist(resid(ar2)) # jb rejects, but histogram looks okay (maybe kurtosis a bit large)
+
+coeftest(ma1) # coef signif
+bgtest(resid(ma1)~1, order = 8)
+# bgtest rejects --> remaining autocorrelation
+jarque.bera.test(resid(ma1))
+hist(resid(ma1)) # jb rejects once again, but histogram okay
+
+coeftest(arma21) # only ar2 coef significant
+bgtest(resid(arma21)~1, order = 8)
+# no remaining autocorrelation
+jarque.bera.test(resid(arma21))
+hist(resid(arma21)) # same as before
+
+coeftest(arma22) # all coefs significant
+bgtest(resid(arma22)~1, order = 8)
+# no autocorr
+jarque.bera.test(resid(arma22))
+hist(resid(arma22)) # jb rejects still, because of outliers
+
+# --> go with ar2 since both ICs suggested it and it is a simpler model
+
+### Natural gas ----------------------------------------------------------------
+p1 <- ggAcf(dl_ng_SA)
+p2 <- ggPacf(dl_ng_SA)
+grid.arrange(p1,p2,ncol=2)
+# not sure, only large lags significant
+
+ar1 <- Arima(dl_ng_SA, c(1,0,0))
+ar2 <- Arima(dl_ng_SA, c(2,0,0))
+ma1 <- Arima(dl_ng_SA, c(0,0,1))
+ma2 <- Arima(dl_ng_SA, c(0,0,2))
+arma11 <- Arima(dl_ng_SA, c(1,0,1))
+arma12 <- Arima(dl_ng_SA, c(1,0,2))
+arma21 <- Arima(dl_ng_SA, c(2,0,1))
+arma22 <- Arima(dl_ng_SA, c(2,0,2))
+
+cbind(AIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22),
+      BIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22))
+
+# AIC: arma11, ma1, ma2; BIC: ma1, ar1
+
+coeftest(ar1) # coef not signif
+bgtest(resid(ar1)~1, order = 8)
+# no remaining autocorrelaiton
+jarque.bera.test(resid(ar1))
+hist(resid(ar1)) # similar result as before, jb rejection but okay by hist
+
+coeftest(ma1) # coef not signif
+bgtest(resid(ma1)~1, order = 8)
+# no remaining autocorrelation
+jarque.bera.test(resid(ma1))
+hist(resid(ma1)) # same result as ar1
+
+coeftest(arma11) # both coefs significant
+bgtest(resid(arma11)~1, order = 8)
+# no remaining autocorr
+jarque.bera.test(resid(arma11))
+hist(resid(arma11)) # same jb rejection with okay histogram
+
+# --> go with arma11
+
+## Forecast ====================================================================
+
+# ezt valaki csinalja meg xd
+
+# Cointegration ================================================================
+coint_hunng <- lm(l_hun ~ 1 + l_ng)
+summary(coint_hunng)
+# great fit (R^2 = 0.825)
+resid_hunng <- resid(coint_hunng)
+plot(resid_hunng)
+
+coint_itang <- lm(l_ita ~ 1 + l_ng)
+summary(coint_itang)
+# incredible fit (R^2 = 0.914)
+
+coint_finng <- lm(l_fin ~ 1 + l_ng)
+summary(coint_finng)
+# not that great of a fit (R^2 = 0.452)
+
+## Engle-Granger test (Phillips-Ouilaris) ======================================
+
+eg_hunng <- ca.po(cbind(l_hun, l_ng), demean = "constant", lag = "short")
+summary(eg_hunng)
+# we reject H0 of residual non-stationarity at 5% and almost at 1% 
+# --> there is cointegration !!
+
+eg_itang <- ca.po(cbind(l_ita, l_ng), demean = "constant", lag = "short")
+summary(eg_itang)
+# we barely reject H0 of residual non-stationarity at 5%
+# --> there may be a smaller cointegraiton !!
+
+eg_finng <- ca.po(cbind(l_fin, l_ng), demean = "constant", lag = "short")
+summary(eg_finng)
+# interestingly the strongest rejection of non-stationarity
+# --> there is cointegration ???
