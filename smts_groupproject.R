@@ -1,5 +1,5 @@
-setwd("~/corvinus/semester5/Statistical Methods for Time Series Analysis/groupproject")
-#setwd("C:/Users/david/OneDrive - Corvinus University of Budapest/Class documents/5. Semester/Statistical methods for Time Series/timeseries-project-main")
+#setwd("~/corvinus/semester5/Statistical Methods for Time Series Analysis/groupproject")
+setwd("C:/Users/david/OneDrive - Corvinus University of Budapest/Class documents/5. Semester/Statistical methods for Time Series/timeseries-project-main/timeseries-project-main")
 rm(list = ls())    # delete all variables from memory
 cat("\014")    # clean result window (Ctrl + L
 
@@ -12,7 +12,7 @@ eu_natural_gas <- eu_natural_gas[
     eu_natural_gas$observation_date <= as.Date("2026-10-01"),
 ]
 eu_wholesale_electricity <- read_csv('european_wholesale_electricity_price_data_monthly.csv')
-View(eu_wholesale_electricity)
+#View(eu_wholesale_electricity)
 eu_wholesale_electricity <- eu_wholesale_electricity[
   eu_wholesale_electricity$Date >= as.Date("2015-01-01") &
     eu_wholesale_electricity$Date <= as.Date("2026-10-01"),
@@ -395,192 +395,601 @@ print(p_raw_vs_log)
 ## Model Selection and Diagnostics =============================================
 ### Hungary --------------------------------------------------------------------
 library(gridExtra)
+library(lmtest)
+
+# White Noise Pre-Check (Workflow 2, Step 2.1)
+bgtest(dl_hun_SA ~ 1, order = 12)
+# autocorrelation present in the differenced series (not white noise)
+
 p1 <- ggAcf(dl_hun_SA)
 p2 <- ggPacf(dl_hun_SA)
 grid.arrange(p1,p2,ncol=2)
-# not sure
+# not sure, max 3 lags acf max 2 lags pacf, so ma max 3, ar max 2
+# q = 3 included because ACF showed spikes up to lag 3 (pure MA(3) and ARMA(1,3) not estimated)
 
-ar1 <- Arima(dl_hun_SA, c(1,0,0))
-ar2 <- Arima(dl_hun_SA, c(2,0,0))
-ma1 <- Arima(dl_hun_SA, c(0,0,1))
-ma2 <- Arima(dl_hun_SA, c(0,0,2))
-arma11 <- Arima(dl_hun_SA, c(1,0,1))
-arma12 <- Arima(dl_hun_SA, c(1,0,2))
-arma21 <- Arima(dl_hun_SA, c(2,0,1))
-arma22 <- Arima(dl_hun_SA, c(2,0,2))
+hun_ar1 <- Arima(dl_hun_SA, c(1,0,0))
+hun_ar2 <- Arima(dl_hun_SA, c(2,0,0))
+hun_ar12 <- Arima(dl_hun_SA, c(12,0,0))
+hun_ma1 <- Arima(dl_hun_SA, c(0,0,1))
+hun_ma2 <- Arima(dl_hun_SA, c(0,0,2))
+hun_arma11 <- Arima(dl_hun_SA, c(1,0,1))
+hun_arma12 <- Arima(dl_hun_SA, c(1,0,2))
+hun_arma21 <- Arima(dl_hun_SA, c(2,0,1))
+hun_arma22 <- Arima(dl_hun_SA, c(2,0,2))
+hun_arma23 <- Arima(dl_hun_SA, c(2,0,3))
 
-cbind(AIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22),
-      BIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22))
+cbind(AIC(hun_ar1,hun_ar2,hun_ma1,hun_ma2,hun_arma11,hun_arma12,hun_arma21,hun_arma22,hun_arma23,hun_ar12),
+      BIC(hun_ar1,hun_ar2,hun_ma1,hun_ma2,hun_arma11,hun_arma12,hun_arma21,hun_arma22,hun_arma23,hun_ar12))
 
 # AIC and BIC both select AR(2)
 
-library(lmtest)
 library(tseries)
 
-coeftest(ar2) # coefs significant
-bgtest(resid(ar2) ~ 1, order = 8)
-# Cannot reject H0 of no autocorrelation
+coeftest(hun_ar2) # coefs significant enough
+bgtest(resid(hun_ar2) ~ 1, order = 12)
+# fail to reject H0: no remaining autocorrelation in the residuals (white noise check passed)
 
-jarque.bera.test(resid(ar2))
-hist(resid(ar2))
-# Jarque bera denies normality, however the plot suggests otherwise
+jarque.bera.test(resid(hun_ar2))
+hist(resid(hun_ar2))
+# Jarque-Bera rejects normality due to heavy tails/outliers; normality is checked separately from white noise (autocorrelation passed via BG test)
 
 ### Italy ----------------------------------------------------------------------
+# White Noise Pre-Check (Workflow 2, Step 2.1)
+bgtest(dl_ita_SA ~ 1, order = 12)
+# fail to reject H0 of no autocorrelation in the differenced series; ARMA modelling is inconclusive
+
 p1 <- ggAcf(dl_ita_SA)
 p2 <- ggPacf(dl_ita_SA)
 grid.arrange(p1,p2,ncol=2)
 # maybe ar2 or ma2?
 
-ar1 <- Arima(dl_ita_SA, c(1,0,0))
-ar2 <- Arima(dl_ita_SA, c(2,0,0))
-ma1 <- Arima(dl_ita_SA, c(0,0,1))
-ma2 <- Arima(dl_ita_SA, c(0,0,2))
-arma11 <- Arima(dl_ita_SA, c(1,0,1))
-arma12 <- Arima(dl_ita_SA, c(1,0,2))
-arma21 <- Arima(dl_ita_SA, c(2,0,1))
-arma22 <- Arima(dl_ita_SA, c(2,0,2))
+ita_ar1 <- Arima(dl_ita_SA, c(1,0,0))
+ita_ar2 <- Arima(dl_ita_SA, c(2,0,0))
+ita_ma1 <- Arima(dl_ita_SA, c(0,0,1))
+ita_ma2 <- Arima(dl_ita_SA, c(0,0,2))
+ita_arma11 <- Arima(dl_ita_SA, c(1,0,1))
+ita_arma12 <- Arima(dl_ita_SA, c(1,0,2))
+ita_arma21 <- Arima(dl_ita_SA, c(2,0,1))
+ita_arma22 <- Arima(dl_ita_SA, c(2,0,2))
 
-cbind(AIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22),
-      BIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22))
+cbind(AIC(ita_ar1,ita_ar2,ita_ma1,ita_ma2,ita_arma11,ita_arma12,ita_arma21,ita_arma22),
+      BIC(ita_ar1,ita_ar2,ita_ma1,ita_ma2,ita_arma11,ita_arma12,ita_arma21,ita_arma22))
 
 # AIC chooses arma22, ar1 or ma1, BIC chooses ar1 and ma1
 
-coeftest(ar1) # coef not significant
-bgtest(resid(ar1)~1, order = 8)
-# no remaining autocorrelation
-jarque.bera.test(resid(ar1))
-hist(resid(ar1)) # jarque bera rejects because of some outliers, but residuals normal
+coeftest(ita_ar1) # coef not significant
+bgtest(resid(ita_ar1)~1, order = 12)
+# fail to reject H0: no remaining autocorrelation in the residuals (consistent with pre-check)
 
-coeftest(ma1) # coef not significant
-bgtest(resid(ma1)~1, order = 8)
-# no remaining autocorrelation
-jarque.bera.test(resid(ma1))
-hist(resid(ma1)) # same as before
+jarque.bera.test(resid(ita_ar1))
+hist(resid(ita_ar1)) # Jarque-Bera rejects normality due to outliers/heavy tails (separate from white noise/autocorrelation check)
 
-coeftest(arma22) # all coefs significant
-bgtest(resid(arma22)~1, order = 8)
-# no remaining autocorr
-jarque.bera.test(resid(arma22))
-hist(resid(arma22)) # once again looks normal, jb test only fails because of some outliers
-# --> go with arma22
+coeftest(ita_ma1) # coef not significant
+bgtest(resid(ita_ma1)~1, order = 12)
+# fail to reject H0: no remaining autocorrelation in the residuals (consistent with pre-check)
+jarque.bera.test(resid(ita_ma1))
+hist(resid(ita_ma1)) # Jarque-Bera rejects normality due to outliers/heavy tails (separate from white noise/autocorrelation check)
+
+coeftest(ita_arma22) # all coefs significant
+bgtest(resid(ita_arma22)~1, order = 12)
+# fail to reject H0: no remaining autocorrelation in the residuals
+jarque.bera.test(resid(ita_arma22))
+hist(resid(ita_arma22)) # Jarque-Bera rejects normality due to outliers/heavy tails (separate from white noise/autocorrelation check)
+
+# ARMA(2,2) fits with significant coefficients and passes BG(12),
+# but ARMA modelling is inconclusive due to no autocorrelation in the residuals in the pre-check
 
 ### Finland --------------------------------------------------------------------
+# White Noise Pre-Check (Workflow 2, Step 2.1)
+bgtest(dl_fin_SA ~ 1, order = 12)
+# H1: autocorrelation exists.
+# clear evidence for autocorrelation in the differenced series, arma modelling needed
+
 p1 <- ggAcf(dl_fin_SA)
 p2 <- ggPacf(dl_fin_SA)
 grid.arrange(p1,p2,ncol=2)
 # ar2,ma2,arma22 or some combination of these
 
-ar1 <- Arima(dl_fin_SA, c(1,0,0))
-ar2 <- Arima(dl_fin_SA, c(2,0,0))
-ma1 <- Arima(dl_fin_SA, c(0,0,1))
-ma2 <- Arima(dl_fin_SA, c(0,0,2))
-arma11 <- Arima(dl_fin_SA, c(1,0,1))
-arma12 <- Arima(dl_fin_SA, c(1,0,2))
-arma21 <- Arima(dl_fin_SA, c(2,0,1))
-arma22 <- Arima(dl_fin_SA, c(2,0,2))
+fin_ar1 <- Arima(dl_fin_SA, c(1,0,0))
+fin_ar2 <- Arima(dl_fin_SA, c(2,0,0))
+fin_ma1 <- Arima(dl_fin_SA, c(0,0,1))
+fin_ma2 <- Arima(dl_fin_SA, c(0,0,2))
+fin_arma11 <- Arima(dl_fin_SA, c(1,0,1))
+fin_arma12 <- Arima(dl_fin_SA, c(1,0,2))
+fin_arma21 <- Arima(dl_fin_SA, c(2,0,1))
+fin_arma22 <- Arima(dl_fin_SA, c(2,0,2))
 
-cbind(AIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22),
-      BIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22))
+cbind(AIC(fin_ar1,fin_ar2,fin_ma1,fin_ma2,fin_arma11,fin_arma12,fin_arma21,fin_arma22),
+      BIC(fin_ar1,fin_ar2,fin_ma1,fin_ma2,fin_arma11,fin_arma12,fin_arma21,fin_arma22))
 # AIC suggests ar2, arma22 or arma21, BIC indicates ar2 or ma1
 
-coeftest(ar2) # all coefs signif
-bgtest(resid(ar2)~1, order = 8)
-# no remaining autocorr
-jarque.bera.test(resid(ar2))
-hist(resid(ar2)) # jb rejects, but histogram looks okay (maybe kurtosis a bit large)
+coeftest(fin_ar2) # all coefs signif
+bgtest(resid(fin_ar2)~1, order = 12)
+# fail to reject H0: no remaining autocorrelation in the residuals
+jarque.bera.test(resid(fin_ar2))
+hist(resid(fin_ar2)) # Jarque-Bera rejects normality due to heavy tails/excess kurtosis (separate from white noise/autocorrelation check)
 
-coeftest(ma1) # coef signif
-bgtest(resid(ma1)~1, order = 8)
-# bgtest rejects --> remaining autocorrelation
-jarque.bera.test(resid(ma1))
-hist(resid(ma1)) # jb rejects once again, but histogram okay
+coeftest(fin_ma1) # coef signif
+bgtest(resid(fin_ma1)~1, order = 12)
+# BG test not significant at the 10% significance level (fail to reject H0 of no remaining autocorrelation)
+jarque.bera.test(resid(fin_ma1))
+hist(resid(fin_ma1)) # Jarque-Bera rejects normality due to heavy tails/outliers (separate from white noise/autocorrelation check)
 
-coeftest(arma21) # only ar2 coef significant
-bgtest(resid(arma21)~1, order = 8)
-# no remaining autocorrelation
-jarque.bera.test(resid(arma21))
-hist(resid(arma21)) # same as before
+coeftest(fin_arma21) # only ar2 coef significant
+bgtest(resid(fin_arma21)~1, order = 12)
+# fail to reject H0: no remaining autocorrelation in the residuals
+jarque.bera.test(resid(fin_arma21))
+hist(resid(fin_arma21)) # Jarque-Bera rejects normality due to heavy tails/outliers (separate from white noise/autocorrelation check)
 
-coeftest(arma22) # all coefs significant
-bgtest(resid(arma22)~1, order = 8)
-# no autocorr
-jarque.bera.test(resid(arma22))
-hist(resid(arma22)) # jb rejects still, because of outliers
+coeftest(fin_arma22) # all coefs significant
+bgtest(resid(fin_arma22)~1, order = 12)
+# fail to reject H0: no remaining autocorrelation in the residuals
+jarque.bera.test(resid(fin_arma22))
+hist(resid(fin_arma22)) # Jarque-Bera rejects normality due to outliers and excess kurtosis (separate from white noise/autocorrelation check)
 
-# --> go with ar2 since both ICs suggested it and it is a simpler model
+#go with ar2 since both ICs suggested it and it is a simpler model, arma22 comes close but BIC does not rate it
 
 ### Natural gas ----------------------------------------------------------------
+# White Noise Pre-Check (Workflow 2, Step 2.1)
+bgtest(dl_ng_SA ~ 1, order = 12)
+# autocorrelation exists in the differenced series
+
 p1 <- ggAcf(dl_ng_SA)
 p2 <- ggPacf(dl_ng_SA)
 grid.arrange(p1,p2,ncol=2)
-# not sure, only large lags significant
+# not sure, only large lags significant, maybe ar 12, but it adds too may vairables?
 
-ar1 <- Arima(dl_ng_SA, c(1,0,0))
-ar2 <- Arima(dl_ng_SA, c(2,0,0))
-ma1 <- Arima(dl_ng_SA, c(0,0,1))
-ma2 <- Arima(dl_ng_SA, c(0,0,2))
-arma11 <- Arima(dl_ng_SA, c(1,0,1))
-arma12 <- Arima(dl_ng_SA, c(1,0,2))
-arma21 <- Arima(dl_ng_SA, c(2,0,1))
-arma22 <- Arima(dl_ng_SA, c(2,0,2))
+ng_ar1 <- Arima(dl_ng_SA, c(1,0,0))
+ng_ar2 <- Arima(dl_ng_SA, c(2,0,0))
+ng_ar12 <- Arima(dl_ng_SA, c(12,0,0))
+ng_ma1 <- Arima(dl_ng_SA, c(0,0,1))
+ng_ma2 <- Arima(dl_ng_SA, c(0,0,2))
+ng_arma11 <- Arima(dl_ng_SA, c(1,0,1))
+ng_arma12 <- Arima(dl_ng_SA, c(1,0,2))
+ng_arma21 <- Arima(dl_ng_SA, c(2,0,1))
+ng_arma22 <- Arima(dl_ng_SA, c(2,0,2))
 
-cbind(AIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22),
-      BIC(ar1,ar2,ma1,ma2,arma11,arma12,arma21,arma22))
+cbind(AIC(ng_ar1,ng_ar2,ng_ma1,ng_ma2,ng_arma11,ng_arma12,ng_arma21,ng_arma22,ng_ar12),
+      BIC(ng_ar1,ng_ar2,ng_ma1,ng_ma2,ng_arma11,ng_arma12,ng_arma21,ng_arma22,ng_ar12))
 
 # AIC: arma11, ma1, ma2; BIC: ma1, ar1
+#ar12 is okay in aic but falls of in BIC due to many parameters
 
-coeftest(ar1) # coef not signif
-bgtest(resid(ar1)~1, order = 8)
-# no remaining autocorrelaiton
-jarque.bera.test(resid(ar1))
-hist(resid(ar1)) # similar result as before, jb rejection but okay by hist
+coeftest(ng_ar1) # coef not signif
+bgtest(resid(ng_ar1)~1, order = 12)
+# remaining autocorrelation
+jarque.bera.test(resid(ng_ar1))
+hist(resid(ng_ar1)) # Jarque-Bera rejects normality due to outliers/heavy tails (separate from white noise/autocorrelation check)
 
-coeftest(ma1) # coef not signif
-bgtest(resid(ma1)~1, order = 8)
-# no remaining autocorrelation
-jarque.bera.test(resid(ma1))
-hist(resid(ma1)) # same result as ar1
+coeftest(ng_ma1) # coef not signif
+bgtest(resid(ng_ma1)~1, order = 12)
+# remaining autocorrelation
+jarque.bera.test(resid(ng_ma1))
+hist(resid(ng_ma1)) # Jarque-Bera rejects normality due to outliers/heavy tails (separate from white noise/autocorrelation check)
 
-coeftest(arma11) # both coefs significant
-bgtest(resid(arma11)~1, order = 8)
-# no remaining autocorr
-jarque.bera.test(resid(arma11))
-hist(resid(arma11)) # same jb rejection with okay histogram
+coeftest(ng_arma11) # both coefs significant
+bgtest(resid(ng_arma11)~1, order = 12)
+# fail to reject H0: no remaining autocorrelation in the residuals
+jarque.bera.test(resid(ng_arma11))
+hist(resid(ng_arma11)) # Jarque-Bera rejects normality due to outliers/heavy tails (separate from white noise/autocorrelation check)
 
-# --> go with arma11
+#arma11
 
-## Forecast ====================================================================
+## ARMA Model Selection Summary (on first-differenced SA log series) ==========
+# - Hungary (dl_hun_SA): 
+#   AR(2) 
+# - Italy (dl_ita_SA):   No ARMA  vs. ARMA(2,2)
+#   ARMA modelling is inconclusive because the pre-check found no autocorr
+# - Finland (dl_fin_SA): 
+#   AR(2)  Pre-check found autocorr
+#   favored by both AIC & BIC, simpler than ARMA(2,2)
+# - EU Gas (dl_ng_SA):  
+#   ARMA(1,1) | Pre-check found autocorr
 
-# ezt valaki csinalja meg xd
+# Note: All 4 models pass BG(12) (no remaining autocorrelation / white noise
+#       check), while rejecting Jarque-Bera normality due to heavy tails /
+#       outliers (e.g., 2022 shocks), which is a separate secondary check.
+
+
+
+## Forecast (Workflow 2, Step 2.3 #6 & Step 2.4) ===============================
+# One-step combined ARIMAX in log-levels with monthly seasonal dummies as xreg
+# Training hold-out split: 1:130 (Jan 2015 - Oct 2025), Test: 131:142 (Nov 2025 - Oct 2026), h = 12
+# Note: update order = c(p, 1, q) below if order = 12 bgtest changes a selected model.
+# INTERPRETATION CRITERIA for EVERY series below:
+#   - bgtest(..., order = 12): H0: no residual autocorrelation (WN). Want p > 0.05.
+#   - coeftest(whole_model_short): check parameter stability vs. full-sample model.
+#   - accuracy(fc_short, l_*[131:142]): compare Training set vs. Test set RMSE, MAE, MAPE.
+#     Similar or moderately higher Test errors indicate reasonable out-of-sample fit;
+#     much larger Test errors signal overfitting or structural change.
+#   - fc_*$mean: 12-month-ahead log-price forecasts (Nov 2026 - Oct 2027).
+
+### Hungary (AR(2) -> ARIMA(2,1,0) + monthly dummies) --------------------------
+dum_hun        <- as.matrix(seasonaldummy(l_hun))
+dum_hun_train  <- dum_hun[1:130, ]
+dum_hun_test   <- dum_hun[131:142, ]
+dum_hun_future <- as.matrix(seasonaldummy(l_hun, h = 12))
+
+hun_whole <- Arima(l_hun, order = c(2, 1, 0), xreg = dum_hun)
+bgtest(hun_whole$residuals ~ 1, order = 12)
+# with previously selected best model, and with dummies added the autocorrelation remains
+
+
+#lest try arma 21, which was second best
+hun_whole <- Arima(l_hun, order = c(2, 1, 1), xreg = dum_hun)
+bgtest(hun_whole$residuals ~ 1, order = 12)
+#better but also not perfect
+
+# Compare with vs. without seasonal dummies
+hun_no_dum <- Arima(l_hun, order = c(2, 1, 0))
+bgtest(hun_no_dum$residuals ~ 1, order = 12)
+
+# Check which exact lag(s) drive the BG statistic
+bgtest(hun_whole$residuals ~ 1, order = 12)
+ggAcf(hun_whole$residuals)
+#remaining autocorrelation at ar 12
+#adding an ma term did not help and ar 12 adds
+#too many parameters to be a good model, went back to check ar12 on hungary, 12th lag is significant but adds 8 other insignificant ones, doesnt feel like good choice
+
+#proceeding with arma21, but we must note that there will be some remaining autocorrelation in resids
+fc_hun <- forecast(hun_whole, h = 12, xreg = dum_hun_future)
+fc_hun$mean
+plot(fc_hun, main = "Hungary Log Elec Forecast (12 months)")
+
+hun_whole_short <- Arima(l_hun[1:130], order = c(2, 1, 1), xreg = dum_hun_train)
+coeftest(hun_whole_short)
+bgtest(hun_whole_short$residuals ~ 1, order = 12)
+#for the short one there is no remaining autocorrelation
+
+fc_hun_short <- forecast(hun_whole_short, h = 12, xreg = dum_hun_test)
+accuracy(fc_hun_short, l_hun[131:142])
+
+#For Hungary's ARIMA(2,1,1) model with monthly dummies,
+#forecast errors nearly double outside the training sample:
+#RMSE rises from 0.180 to 0.343, and MAE rises from 0.140 to 0.284.
+#Because test ME equals MAE (0.284) and MPE equals MAPE (5.68%),
+#the model predicted too low in all 12 hold-out months.
+
+### Italy (ARMA(2,2) -> ARIMA(2,1,2) + monthly dummies) ------------------------
+dum_ita        <- as.matrix(seasonaldummy(l_ita))
+dum_ita_train  <- dum_ita[1:130, ]
+dum_ita_test   <- dum_ita[131:142, ]
+dum_ita_future <- as.matrix(seasonaldummy(l_ita, h = 12))
+
+ita_whole <- Arima(l_ita, order = c(2, 1, 2), xreg = dum_ita)
+bgtest(ita_whole$residuals ~ 1, order = 12)
+# no remaining autocorrelation in resids
+
+fc_ita <- forecast(ita_whole, h = 12, xreg = dum_ita_future)
+fc_ita$mean
+plot(fc_ita, main = "Italy Log Elec Forecast (12 months)")
+
+ita_whole_short <- Arima(l_ita[1:130], order = c(2, 1, 2), xreg = dum_ita_train)
+coeftest(ita_whole_short)
+bgtest(ita_whole_short$residuals ~ 1, order = 12)
+fc_ita_short <- forecast(ita_whole_short, h = 12, xreg = dum_ita_test)
+accuracy(fc_ita_short, l_ita[131:142])
+
+#For Italy's ARIMA(2,1,2) model with monthly dummies,
+#forecast errors roughly triple outside the training sample:
+#RMSE rises from 0.144 to 0.398, and MAE rises from 0.108 to 0.344.
+#Because test ME (0.333) is close to MAE (0.344) and MPE (6.55%) is close to MAPE (6.77%),
+#the model predicted too low in nearly all hold-out months.
+
+### Finland (AR(2) -> ARIMA(2,1,0) + monthly dummies) --------------------------
+dum_fin        <- as.matrix(seasonaldummy(l_fin))
+dum_fin_train  <- dum_fin[1:130, ]
+dum_fin_test   <- dum_fin[131:142, ]
+dum_fin_future <- as.matrix(seasonaldummy(l_fin, h = 12))
+
+fin_whole <- Arima(l_fin, order = c(2, 1, 0), xreg = dum_fin)
+bgtest(fin_whole$residuals ~ 1, order = 12)
+# no remaining autocorrealtion in residuals
+
+fc_fin <- forecast(fin_whole, h = 12, xreg = dum_fin_future)
+fc_fin$mean
+plot(fc_fin, main = "Finland Log Elec Forecast (12 months)")
+#higher variance visible
+
+fin_whole_short <- Arima(l_fin[1:130], order = c(2, 1, 0), xreg = dum_fin_train)
+coeftest(fin_whole_short)
+bgtest(fin_whole_short$residuals ~ 1, order = 12)
+fc_fin_short <- forecast(fin_whole_short, h = 12, xreg = dum_fin_test)
+accuracy(fc_fin_short, l_fin[131:142])
+
+#For Finland's ARIMA(2,1,0) model with monthly dummies,
+#forecast errors nearly double outside the training sample:
+#RMSE rises from 0.301 to 0.532, and MAE rises from 0.219 to 0.421.
+#Because test ME (0.018) is close to zero while MAE (0.421) and MAPE (11.20%) are large,
+#the model shows little overall bias and misses mainly due to large swings in both directions.
+
+
+### Natural gas (ARMA(1,1) -> ARIMA(1,1,1) + monthly dummies) ------------------
+dum_ng        <- as.matrix(seasonaldummy(l_ng))
+dum_ng_train  <- dum_ng[1:130, ]
+dum_ng_test   <- dum_ng[131:142, ]
+dum_ng_future <- as.matrix(seasonaldummy(l_ng, h = 12))
+
+ng_whole <- Arima(l_ng, order = c(1, 1, 1), xreg = dum_ng)
+bgtest(ng_whole$residuals ~ 1, order = 12)
+# borderline, at most significance levels we accept that 
+#there is no autocorrelation remaining in the model
+
+fc_ng <- forecast(ng_whole, h = 12, xreg = dum_ng_future)
+fc_ng$mean
+plot(fc_ng, main = "EU Natural Gas Log Price Forecast (12 months)")
+
+ng_whole_short <- Arima(l_ng[1:130], order = c(1, 1, 1), xreg = dum_ng_train)
+coeftest(ng_whole_short)
+bgtest(ng_whole_short$residuals ~ 1, order = 12)
+fc_ng_short <- forecast(ng_whole_short, h = 12, xreg = dum_ng_test)
+accuracy(fc_ng_short, l_ng[131:142])
+
+#For EU natural gas's ARIMA(1,1,1) model with monthly dummies,
+#forecast errors more than triple outside the training sample:
+#RMSE rises from 0.170 to 0.551, and MAE rises from 0.124 to 0.477.
+#Because test ME (0.403) is close to MAE (0.477) and MPE (13.17%) is close to MAPE (16.43%),
+#the model strongly underpredicted most of the hold-out period, with smaller overprediction in part of the year.
+
 
 # Cointegration ================================================================
-coint_hunng <- lm(l_hun ~ 1 + l_ng)
+# Fixed: run cointegrating regressions on seasonally adjusted log series (l_*_SA)
+coint_hunng <- lm(l_hun_SA ~ 1 + l_ng_SA)
 summary(coint_hunng)
-# great fit (R^2 = 0.825)
+# [UPDATE INTERPRETATION: switched from l_hun, l_ng to SA series] great fit (R^2 = 0.825)
 resid_hunng <- resid(coint_hunng)
-plot(resid_hunng)
+plot(resid_hunng, type = "l", main = "Cointegrating Residual: Hungary - EU Gas (SA)")
 
-coint_itang <- lm(l_ita ~ 1 + l_ng)
+coint_itang <- lm(l_ita_SA ~ 1 + l_ng_SA)
 summary(coint_itang)
-# incredible fit (R^2 = 0.914)
+# [UPDATE INTERPRETATION: switched from l_ita, l_ng to SA series] incredible fit (R^2 = 0.914)
+resid_itang <- resid(coint_itang)
+plot(resid_itang, type = "l", main = "Cointegrating Residual: Italy - EU Gas (SA)")
 
-coint_finng <- lm(l_fin ~ 1 + l_ng)
+coint_finng <- lm(l_fin_SA ~ 1 + l_ng_SA)
 summary(coint_finng)
-# not that great of a fit (R^2 = 0.452)
+# [UPDATE INTERPRETATION: switched from l_fin, l_ng to SA series] not that great of a fit (R^2 = 0.452)
+resid_finng <- resid(coint_finng)
+plot(resid_finng, type = "l", main = "Cointegrating Residual: Finland - EU Gas (SA)")
+# INTERPRET (all 3): record estimated equation (beta_0, beta_1), cointegrating vector [1, -beta_1], and R^2.
+# Remember: high R^2 alone can be spurious unless residuals are I(0) in the tests below!
 
-## Engle-Granger test (Phillips-Ouilaris) ======================================
+## Engle-Granger Test (ADF on Residuals, Workflow 4, Step 4.3 #1) ==============
+# CRITICAL: ALWAYS use type = "none" and DO NOT use R's printed Dickey-Fuller critical values!
+# H0: residuals have a unit root (NO cointegration; spurious regression)
+# H1: residuals are stationary (cointegration exists)
+# LEFT-TAILED vs. Engle-Granger CVs (2 variables with constant):
+#   10%: -3.07  |  5%: -3.37  |  1%: -3.95
+#   Reject H0 (cointegration exists) if tau1 < EG CV (more negative).
+#   Check @testreg for actual BIC-selected lags (@lags only prints max = 10).
 
-eg_hunng <- ca.po(cbind(l_hun, l_ng), demean = "constant", lag = "short")
+eg_adf_hunng <- urca::ur.df(resid_hunng, type = "none", lags = 10, selectlags = "BIC")
+summary(eg_adf_hunng)
+eg_adf_hunng@testreg
+# INTERPRET: compare tau1 against EG CVs (-3.07 / -3.37 / -3.95), NOT printed CVs
+
+eg_adf_itang <- urca::ur.df(resid_itang, type = "none", lags = 10, selectlags = "BIC")
+summary(eg_adf_itang)
+eg_adf_itang@testreg
+# INTERPRET: compare tau1 against EG CVs (-3.07 / -3.37 / -3.95), NOT printed CVs
+
+eg_adf_finng <- urca::ur.df(resid_finng, type = "none", lags = 10, selectlags = "BIC")
+summary(eg_adf_finng)
+eg_adf_finng@testreg
+# INTERPRET: compare tau1 against EG CVs (-3.07 / -3.37 / -3.95), NOT printed CVs
+
+## Phillips-Ouliaris Test (ca.po, Workflow 4, Step 4.3 #2) =====================
+# H0: residuals are non-stationary (NO cointegration)
+# H1: residuals are stationary (cointegration exists)
+# RIGHT-TAILED: reject H0 if Pu test-statistic > critical value (10pct / 5pct / 1pct).
+
+eg_hunng <- ca.po(cbind(l_hun_SA, l_ng_SA), demean = "constant", lag = "short")
 summary(eg_hunng)
+# [UPDATE INTERPRETATION: switched to SA series; compare Pu right-tailed]
 # we reject H0 of residual non-stationarity at 5% and almost at 1% 
 # --> there is cointegration !!
 
-eg_itang <- ca.po(cbind(l_ita, l_ng), demean = "constant", lag = "short")
+eg_itang <- ca.po(cbind(l_ita_SA, l_ng_SA), demean = "constant", lag = "short")
 summary(eg_itang)
+# [UPDATE INTERPRETATION: switched to SA series; compare Pu right-tailed]
 # we barely reject H0 of residual non-stationarity at 5%
 # --> there may be a smaller cointegraiton !!
 
-eg_finng <- ca.po(cbind(l_fin, l_ng), demean = "constant", lag = "short")
+eg_finng <- ca.po(cbind(l_fin_SA, l_ng_SA), demean = "constant", lag = "short")
 summary(eg_finng)
+# [UPDATE INTERPRETATION: switched to SA series; compare Pu right-tailed]
 # interestingly the strongest rejection of non-stationarity
 # --> there is cointegration ???
+
+# ==============================================================================
+# 6. Error Correction Model (ECM) — ONLY for Cointegrated Pairs (Step 4.4) =====
+# ==============================================================================
+# Execute / report a pair below ONLY if Engle-Granger and/or ca.po confirm cointegration!
+# INTERPRETATION CRITERIA (u_{t-1} = y_{t-1} - b0 - b1 * x_{t-1}):
+#   - In electricity equation (dy): coef on L(resid_*_ts, 1) must be NEGATIVE & significant (p < 0.05)
+#     for electricity to adjust back toward long-run equilibrium.
+#   - In gas equation (dx): coef on L(resid_*_ts, 1) must be POSITIVE & significant (p < 0.05)
+#     for gas to adjust back toward long-run equilibrium (if insignificant, gas is weakly exogenous).
+#   - bgtest(..., order = 12): H0: no residual autocorrelation (want p > 0.05).
+#   - Optional pruning: drop insignificant short-run lags ONLY after confirming joint insignificance
+#     with car::linearHypothesis() (H0: listed coefs all 0; keep lags if p < 0.05).
+
+library(dynlm)
+library(car)
+
+resid_hunng_ts <- ts(resid_hunng, start = c(2015, 1), frequency = 12)
+resid_itang_ts <- ts(resid_itang, start = c(2015, 1), frequency = 12)
+resid_finng_ts <- ts(resid_finng, start = c(2015, 1), frequency = 12)
+
+### Hungary - EU Gas ECM -------------------------------------------------------
+eq_dhun_hunng <- dynlm(dl_hun_SA ~ 1 + L(resid_hunng_ts, 1) + L(dl_hun_SA, 1:4) + L(dl_ng_SA, 1:4))
+summary(eq_dhun_hunng)
+bgtest(resid(eq_dhun_hunng) ~ 1, order = 12)
+# INTERPRET: check sign/significance of L(resid_hunng_ts, 1) (< 0, p < 0.05) & bgtest p > 0.05
+
+# Optional lag pruning template (uncomment & edit with insignificant lag names from summary):
+# car::linearHypothesis(eq_dhun_hunng, c("L(dl_hun_SA, 1:4)4 = 0", "L(dl_ng_SA, 1:4)4 = 0"))
+
+eq_dng_hunng <- dynlm(dl_ng_SA ~ 1 + L(resid_hunng_ts, 1) + L(dl_hun_SA, 1:4) + L(dl_ng_SA, 1:4))
+summary(eq_dng_hunng)
+bgtest(resid(eq_dng_hunng) ~ 1, order = 12)
+# INTERPRET: check sign/significance of L(resid_hunng_ts, 1) (> 0, p < 0.05) & bgtest p > 0.05
+
+# car::linearHypothesis(eq_dng_hunng, c("L(dl_hun_SA, 1:4)4 = 0", "L(dl_ng_SA, 1:4)4 = 0"))
+
+### Italy - EU Gas ECM ---------------------------------------------------------
+eq_dita_itang <- dynlm(dl_ita_SA ~ 1 + L(resid_itang_ts, 1) + L(dl_ita_SA, 1:4) + L(dl_ng_SA, 1:4))
+summary(eq_dita_itang)
+bgtest(resid(eq_dita_itang) ~ 1, order = 12)
+# INTERPRET: check sign/significance of L(resid_itang_ts, 1) (< 0, p < 0.05) & bgtest p > 0.05
+
+# car::linearHypothesis(eq_dita_itang, c("L(dl_ita_SA, 1:4)4 = 0", "L(dl_ng_SA, 1:4)4 = 0"))
+
+eq_dng_itang <- dynlm(dl_ng_SA ~ 1 + L(resid_itang_ts, 1) + L(dl_ita_SA, 1:4) + L(dl_ng_SA, 1:4))
+summary(eq_dng_itang)
+bgtest(resid(eq_dng_itang) ~ 1, order = 12)
+# INTERPRET: check sign/significance of L(resid_itang_ts, 1) (> 0, p < 0.05) & bgtest p > 0.05
+
+# car::linearHypothesis(eq_dng_itang, c("L(dl_ita_SA, 1:4)4 = 0", "L(dl_ng_SA, 1:4)4 = 0"))
+
+### Finland - EU Gas ECM -------------------------------------------------------
+eq_dfin_finng <- dynlm(dl_fin_SA ~ 1 + L(resid_finng_ts, 1) + L(dl_fin_SA, 1:4) + L(dl_ng_SA, 1:4))
+summary(eq_dfin_finng)
+bgtest(resid(eq_dfin_finng) ~ 1, order = 12)
+# INTERPRET: check sign/significance of L(resid_finng_ts, 1) (< 0, p < 0.05) & bgtest p > 0.05
+
+# car::linearHypothesis(eq_dfin_finng, c("L(dl_fin_SA, 1:4)4 = 0", "L(dl_ng_SA, 1:4)4 = 0"))
+
+eq_dng_finng <- dynlm(dl_ng_SA ~ 1 + L(resid_finng_ts, 1) + L(dl_fin_SA, 1:4) + L(dl_ng_SA, 1:4))
+summary(eq_dng_finng)
+bgtest(resid(eq_dng_finng) ~ 1, order = 12)
+# INTERPRET: check sign/significance of L(resid_finng_ts, 1) (> 0, p < 0.05) & bgtest p > 0.05
+
+# car::linearHypothesis(eq_dng_finng, c("L(dl_fin_SA, 1:4)4 = 0", "L(dl_ng_SA, 1:4)4 = 0"))
+
+# ==============================================================================
+# 7. VAR, Granger Causality & IRFs — ONLY for NON-Cointegrated Pairs (Wf 3) ====
+# ==============================================================================
+# Execute / report a pair below ONLY if cointegration is NOT found!
+# All variables are first-differenced (stationary I(0)).
+# Cholesky ordering: cbind(dl_ng_SA, dl_*_SA) -> EU gas does NOT react contemporaneously
+#   to a single country's electricity shock; electricity reacts contemporaneously to EU gas.
+# INTERPRETATION CRITERIA:
+#   - VARselect: note preferred lag p under AIC, HQ, SC (BIC), FPE.
+#   - lrtest(longer, shorter): H0: excluded higher lag(s) jointly 0 (shorter VAR sufficient).
+#     Reject if p < 0.05 -> keep longer VAR. Effective sample MUST match (5:141 = 137 obs).
+#   - Stability (summary): ALL "Roots of the characteristic polynomial" must be < 1.
+#   - Residual diagnostics: equation-by-equation bgtest (order = 12) & serial.test (lags.pt = 12).
+#     H0: no serial correlation (want p > 0.05).
+#   - causality(..., cause = X): read ONLY the $Granger section.
+#     H0: X does NOT Granger-cause other variable (reject if p < 0.05).
+#   - car::linearHypothesis: H0: listed lagged coefficients jointly 0 (reject if p < 0.05).
+#   - irf plot: response is significant at horizon h if 95% band does NOT contain 0.
+#   (If VARselect/lrtest picks p != 2, swap *_var2 and the lag list in linearHypothesis.)
+
+library(vars)
+
+### Finland - EU Gas VAR -------------------------------------------------------
+finng_VAR <- cbind(dl_ng_SA, dl_fin_SA)
+VARselect(finng_VAR, lag.max = 4)
+
+finng_var1 <- VAR(finng_VAR[4:141, ], p = 1, type = "const")
+finng_var2 <- VAR(finng_VAR[3:141, ], p = 2, type = "const")
+finng_var3 <- VAR(finng_VAR[2:141, ], p = 3, type = "const")
+finng_var4 <- VAR(finng_VAR[1:141, ], p = 4, type = "const")
+lrtest(finng_var2, finng_var1)
+lrtest(finng_var3, finng_var2)
+lrtest(finng_var4, finng_var3)
+# INTERPRET: choose optimal p using VARselect + lrtest (reject restricted if p < 0.05)
+
+summary(finng_var2)
+# INTERPRET: verify all characteristic polynomial roots < 1
+
+errorterm_finng <- as.data.frame(resid(finng_var2))
+lapply(errorterm_finng, function(x) { bgtest(x ~ 1, order = 12) })
+serial.test(finng_var2, lags.pt = 12, type = "PT.asymptotic")
+# INTERPRET: want p > 0.05 in both equation-by-equation BG and system Portmanteau tests
+
+causality(finng_var2, cause = "dl_ng_SA")   # Read ONLY $Granger
+causality(finng_var2, cause = "dl_fin_SA")  # Read ONLY $Granger
+eq_fin_finng <- finng_var2$varresult$dl_fin_SA
+car::linearHypothesis(eq_fin_finng, c("dl_ng_SA.l1", "dl_ng_SA.l2"))
+eq_ng_finng <- finng_var2$varresult$dl_ng_SA
+car::linearHypothesis(eq_ng_finng, c("dl_fin_SA.l1", "dl_fin_SA.l2"))
+# INTERPRET: H0 = no Granger causality; reject if p < 0.05
+
+fin_ng.irf <- irf(finng_var2, impulse = "dl_ng_SA", response = "dl_fin_SA")
+plot(fin_ng.irf)
+ng_fin.irf <- irf(finng_var2, impulse = "dl_fin_SA", response = "dl_ng_SA")
+plot(ng_fin.irf)
+# INTERPRET: significant at horizon h where 95% CI band excludes 0
+
+### Hungary - EU Gas VAR -------------------------------------------------------
+hunng_VAR <- cbind(dl_ng_SA, dl_hun_SA)
+VARselect(hunng_VAR, lag.max = 4)
+
+hunng_var1 <- VAR(hunng_VAR[4:141, ], p = 1, type = "const")
+hunng_var2 <- VAR(hunng_VAR[3:141, ], p = 2, type = "const")
+hunng_var3 <- VAR(hunng_VAR[2:141, ], p = 3, type = "const")
+hunng_var4 <- VAR(hunng_VAR[1:141, ], p = 4, type = "const")
+lrtest(hunng_var2, hunng_var1)
+lrtest(hunng_var3, hunng_var2)
+lrtest(hunng_var4, hunng_var3)
+# INTERPRET: choose optimal p using VARselect + lrtest (reject restricted if p < 0.05)
+
+summary(hunng_var2)
+# INTERPRET: verify all characteristic polynomial roots < 1
+
+errorterm_hunng <- as.data.frame(resid(hunng_var2))
+lapply(errorterm_hunng, function(x) { bgtest(x ~ 1, order = 12) })
+serial.test(hunng_var2, lags.pt = 12, type = "PT.asymptotic")
+# INTERPRET: want p > 0.05 in both BG and Portmanteau tests
+
+causality(hunng_var2, cause = "dl_ng_SA")   # Read ONLY $Granger
+causality(hunng_var2, cause = "dl_hun_SA")  # Read ONLY $Granger
+eq_hun_hunng <- hunng_var2$varresult$dl_hun_SA
+car::linearHypothesis(eq_hun_hunng, c("dl_ng_SA.l1", "dl_ng_SA.l2"))
+eq_ng_hunng <- hunng_var2$varresult$dl_ng_SA
+car::linearHypothesis(eq_ng_hunng, c("dl_hun_SA.l1", "dl_hun_SA.l2"))
+# INTERPRET: H0 = no Granger causality; reject if p < 0.05
+
+hun_ng.irf <- irf(hunng_var2, impulse = "dl_ng_SA", response = "dl_hun_SA")
+plot(hun_ng.irf)
+ng_hun.irf <- irf(hunng_var2, impulse = "dl_hun_SA", response = "dl_ng_SA")
+plot(ng_hun.irf)
+# INTERPRET: significant at horizon h where 95% CI band excludes 0
+
+### Italy - EU Gas VAR ---------------------------------------------------------
+itang_VAR <- cbind(dl_ng_SA, dl_ita_SA)
+VARselect(itang_VAR, lag.max = 4)
+
+itang_var1 <- VAR(itang_VAR[4:141, ], p = 1, type = "const")
+itang_var2 <- VAR(itang_VAR[3:141, ], p = 2, type = "const")
+itang_var3 <- VAR(itang_VAR[2:141, ], p = 3, type = "const")
+itang_var4 <- VAR(itang_VAR[1:141, ], p = 4, type = "const")
+lrtest(itang_var2, itang_var1)
+lrtest(itang_var3, itang_var2)
+lrtest(itang_var4, itang_var3)
+# INTERPRET: choose optimal p using VARselect + lrtest (reject restricted if p < 0.05)
+
+summary(itang_var2)
+# INTERPRET: verify all characteristic polynomial roots < 1
+
+errorterm_itang <- as.data.frame(resid(itang_var2))
+lapply(errorterm_itang, function(x) { bgtest(x ~ 1, order = 12) })
+serial.test(itang_var2, lags.pt = 12, type = "PT.asymptotic")
+# INTERPRET: want p > 0.05 in both BG and Portmanteau tests
+
+causality(itang_var2, cause = "dl_ng_SA")   # Read ONLY $Granger
+causality(itang_var2, cause = "dl_ita_SA")  # Read ONLY $Granger
+eq_ita_itang <- itang_var2$varresult$dl_ita_SA
+car::linearHypothesis(eq_ita_itang, c("dl_ng_SA.l1", "dl_ng_SA.l2"))
+eq_ng_itang <- itang_var2$varresult$dl_ng_SA
+car::linearHypothesis(eq_ng_itang, c("dl_ita_SA.l1", "dl_ita_SA.l2"))
+# INTERPRET: H0 = no Granger causality; reject if p < 0.05
+
+ita_ng.irf <- irf(itang_var2, impulse = "dl_ng_SA", response = "dl_ita_SA")
+plot(ita_ng.irf)
+ng_ita.irf <- irf(itang_var2, impulse = "dl_ita_SA", response = "dl_ng_SA")
+plot(ng_ita.irf)
+# INTERPRET: significant at horizon h where 95% CI band excludes 0
