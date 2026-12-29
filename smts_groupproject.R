@@ -736,23 +736,56 @@ accuracy(fc_ng_short, l_ng[131:142])
 # Fixed: run cointegrating regressions on seasonally adjusted log series (l_*_SA)
 coint_hunng <- lm(l_hun_SA ~ 1 + l_ng_SA)
 summary(coint_hunng)
-# [UPDATE INTERPRETATION: switched from l_hun, l_ng to SA series] great fit (R^2 = 0.825)
+
+# estimated equation (if coint exists):
+
+# l_hun_SA = 2.55624 + 0.80999*l_ng_SA
+
+#cointegrating vector:
+
+# [1,-0.81]
+
+#R squared : 0.84
+
 resid_hunng <- resid(coint_hunng)
 plot(resid_hunng, type = "l", main = "Cointegrating Residual: Hungary - EU Gas (SA)")
 
+
 coint_itang <- lm(l_ita_SA ~ 1 + l_ng_SA)
 summary(coint_itang)
-# [UPDATE INTERPRETATION: switched from l_ita, l_ng to SA series] incredible fit (R^2 = 0.914)
+
+# estimated equation (if coint exists):
+
+# l_ita_SA = 2.63283     + 0.83290    *l_ng_SA
+
+#cointegrating vector:
+
+# [1,-0.8329]
+
+#R squared : 0.9207
+
 resid_itang <- resid(coint_itang)
 plot(resid_itang, type = "l", main = "Cointegrating Residual: Italy - EU Gas (SA)")
 
 coint_finng <- lm(l_fin_SA ~ 1 + l_ng_SA)
 summary(coint_finng)
-# [UPDATE INTERPRETATION: switched from l_fin, l_ng to SA series] not that great of a fit (R^2 = 0.452)
+
+# estimated equation (if coint exists):
+
+# l_fin_SA = 2.85964         + 0.49480      *l_ng_SA
+
+#cointegrating vector:
+
+# [1,-0.49480]
+
+#R squared : 0.4552
+
+#here, should these relationships be confirmed by the following tests, we 
+# can already see how finland is less defined by gas prices
+
 resid_finng <- resid(coint_finng)
 plot(resid_finng, type = "l", main = "Cointegrating Residual: Finland - EU Gas (SA)")
-# INTERPRET (all 3): record estimated equation (beta_0, beta_1), cointegrating vector [1, -beta_1], and R^2.
-# Remember: high R^2 alone can be spurious unless residuals are I(0) in the tests below!
+
 
 ## Engle-Granger Test (ADF on Residuals, Workflow 4, Step 4.3 #1) ==============
 # CRITICAL: ALWAYS use type = "none" and DO NOT use R's printed Dickey-Fuller critical values!
@@ -766,17 +799,21 @@ plot(resid_finng, type = "l", main = "Cointegrating Residual: Finland - EU Gas (
 eg_adf_hunng <- urca::ur.df(resid_hunng, type = "none", lags = 10, selectlags = "BIC")
 summary(eg_adf_hunng)
 eg_adf_hunng@testreg
-# INTERPRET: compare tau1 against EG CVs (-3.07 / -3.37 / -3.95), NOT printed CVs
+
+# there is a cointegrating relelationship for 5% and 10%, but only close to 1%
 
 eg_adf_itang <- urca::ur.df(resid_itang, type = "none", lags = 10, selectlags = "BIC")
 summary(eg_adf_itang)
 eg_adf_itang@testreg
-# INTERPRET: compare tau1 against EG CVs (-3.07 / -3.37 / -3.95), NOT printed CVs
+
+#same result, there is a cointegrating relationship at 10 and 5%, but not qute at 1%
 
 eg_adf_finng <- urca::ur.df(resid_finng, type = "none", lags = 10, selectlags = "BIC")
 summary(eg_adf_finng)
 eg_adf_finng@testreg
-# INTERPRET: compare tau1 against EG CVs (-3.07 / -3.37 / -3.95), NOT printed CVs
+
+#-5.0578, cointegration exists at 10,5 and 1% as well
+#(-3.07 / -3.37 / -3.95)
 
 ## Phillips-Ouliaris Test (ca.po, Workflow 4, Step 4.3 #2) =====================
 # H0: residuals are non-stationary (NO cointegration)
@@ -785,21 +822,41 @@ eg_adf_finng@testreg
 
 eg_hunng <- ca.po(cbind(l_hun_SA, l_ng_SA), demean = "constant", lag = "short")
 summary(eg_hunng)
-# [UPDATE INTERPRETATION: switched to SA series; compare Pu right-tailed]
-# we reject H0 of residual non-stationarity at 5% and almost at 1% 
+
+#there is a cointegrating relationship at 10 and 5%, but not at 1%
+
 # --> there is cointegration !!
 
 eg_itang <- ca.po(cbind(l_ita_SA, l_ng_SA), demean = "constant", lag = "short")
 summary(eg_itang)
-# [UPDATE INTERPRETATION: switched to SA series; compare Pu right-tailed]
-# we barely reject H0 of residual non-stationarity at 5%
-# --> there may be a smaller cointegraiton !!
+
+#not significant even at 10%, there is no cointegration based on this test
 
 eg_finng <- ca.po(cbind(l_fin_SA, l_ng_SA), demean = "constant", lag = "short")
 summary(eg_finng)
-# [UPDATE INTERPRETATION: switched to SA series; compare Pu right-tailed]
-# interestingly the strongest rejection of non-stationarity
-# --> there is cointegration ???
+
+#once again there is a very clear signal for cointegration for finland, which is counter intuitive
+
+## Cointegration Test Summary (on SA log series, Jan 2015 - Oct 2026) ==========
+# CVs | EG (left-tailed): -3.07 (10%), -3.37 (5%), -3.95 (1%)
+#     | PO Pu (right-tailed): 27.85 (10%), 33.71 (5%), 48.00 (1%)
+#
+# - Hungary (l_hun_SA ~ l_ng_SA): beta = 0.810, R^2 = 0.840, z.lag.1 = -0.243
+#   | EG = -3.925 (5%, near 1%), PO Pu = 36.294 (5%).
+#   | Verdict: Cointegrated at 5% (both tests agree) -> run ECM.
+# - Italy (l_ita_SA ~ l_ng_SA):   beta = 0.833, R^2 = 0.921, z.lag.1 = -0.198
+#   | EG = -3.613 (5%), PO Pu = 26.474 (fails 10%).
+#   | Verdict: Mixed / borderline -> run ECM as tie-breaker + 1st-diff VAR check.
+# - Finland (l_fin_SA ~ l_ng_SA): beta = 0.495, R^2 = 0.455, z.lag.1 = -0.429
+#   | EG = -5.058 (1%), PO Pu = 95.043 (1%).
+#   | Verdict: Cointegrated at 1% (both tests agree) -> run ECM, noting weaker
+#     gas explanatory power (beta = 0.495) and larger, fast-reverting shocks characteristic of renewables.
+#
+# Takeaway: Elasticity and R^2 match expectations (Italy/Hungary >> Finland).
+# Finland rejects non stationary residuals more strongly. High deviations but very quick recovery
+# Italy shows tighter fit but cannot be confirmed as cointegrated.
+
+
 
 # ==============================================================================
 # 6. Error Correction Model (ECM) — ONLY for Cointegrated Pairs (Step 4.4) =====
