@@ -1021,34 +1021,70 @@ plot(ng_hun.irf)
 ### Italy - EU Gas VAR ---------------------------------------------------------
 itang_VAR <- cbind(dl_ng_SA, dl_ita_SA)
 VARselect(itang_VAR, lag.max = 4)
+# All criterion values support lag 1, which makes a compelling case for it.
 
 itang_var1 <- VAR(itang_VAR[4:141, ], p = 1, type = "const")
 itang_var2 <- VAR(itang_VAR[3:141, ], p = 2, type = "const")
 itang_var3 <- VAR(itang_VAR[2:141, ], p = 3, type = "const")
 itang_var4 <- VAR(itang_VAR[1:141, ], p = 4, type = "const")
 lrtest(itang_var2, itang_var1)
+# lrtest suggests that lag 1 is enough, it has a p-value of 0.4557
 lrtest(itang_var3, itang_var2)
 lrtest(itang_var4, itang_var3)
+lrtest(itang_var3, itang_var1)
+# lag 3 could have a case with 10% significance value, however we will consider that too low
+# because of criterion values as well
 # INTERPRET: choose optimal p using VARselect + lrtest (reject restricted if p < 0.05)
 
-summary(itang_var2)
+summary(itang_var1)
 # INTERPRET: verify all characteristic polynomial roots < 1
+# All characteristic polynomials are below 1, namely 0.1435 0.1036
 
-errorterm_itang <- as.data.frame(resid(itang_var2))
+errorterm_itang <- as.data.frame(resid(itang_var1))
 lapply(errorterm_itang, function(x) { bgtest(x ~ 1, order = 12) })
-serial.test(itang_var2, lags.pt = 12, type = "PT.asymptotic")
+# There may be some residual autocorrelation left in the function of the 
+# natural gas equation.However we can reject it only at 10%, not at 5% so we'll take it
+# p-values: dl_ng_SA = 0.06313, dl_ita_SA = 0.1557 
+serial.test(itang_var1, lags.pt = 12, type = "PT.asymptotic")
 # INTERPRET: want p > 0.05 in both BG and Portmanteau tests
+# p-value is 0.1441 --> no rejection, no autocorrelation left
 
-causality(itang_var2, cause = "dl_ng_SA")   # Read ONLY $Granger
-causality(itang_var2, cause = "dl_ita_SA")  # Read ONLY $Granger
-eq_ita_itang <- itang_var2$varresult$dl_ita_SA
-car::linearHypothesis(eq_ita_itang, c("dl_ng_SA.l1", "dl_ng_SA.l2"))
-eq_ng_itang <- itang_var2$varresult$dl_ng_SA
-car::linearHypothesis(eq_ng_itang, c("dl_ita_SA.l1", "dl_ita_SA.l2"))
+causality(itang_var1, cause = "dl_ng_SA")   # Read ONLY $Granger
+# p-value = 0.2981, we keep H0: dl_ng_SA do not Granger-cause dl_ita_SA
+causality(itang_var1, cause = "dl_ita_SA")  # Read ONLY $Granger
+# p-value = 0.6224, we keep H0: dl_ita_SA do not Granger-cause dl_ng_SA
+eq_ita_itang <- itang_var1$varresult$dl_ita_SA
+car::linearHypothesis(eq_ita_itang, c("dl_ng_SA.l1"))
+eq_ng_itang <- itang_var1$varresult$dl_ng_SA
+car::linearHypothesis(eq_ng_itang, c("dl_ita_SA.l1"))
 # INTERPRET: H0 = no Granger causality; reject if p < 0.05
+# p-values are very similar: 0.299 and 0.6228 respectively
 
-ita_ng.irf <- irf(itang_var2, impulse = "dl_ng_SA", response = "dl_ita_SA")
+ita_ng.irf <- irf(itang_var1, impulse = "dl_ng_SA", response = "dl_ita_SA", seed = 2026)
 plot(ita_ng.irf)
-ng_ita.irf <- irf(itang_var2, impulse = "dl_ita_SA", response = "dl_ng_SA")
+ng_ita.irf <- irf(itang_var1, impulse = "dl_ita_SA", response = "dl_ng_SA", seed = 2026)
 plot(ng_ita.irf)
 # INTERPRET: significant at horizon h where 95% CI band excludes 0
+# The impulse response is only significant at the instantenous step, 
+# a positive increase in the change in natural gas causes a positive change
+# in the change of italian prices, however this is most likely because of 
+# the setup of the irf direction
+
+#### Reversed Cholesky ordering (robustness check) ------------------------------
+# Same VAR(1) and sample, but Italy is ordered FIRST: now Italian electricity does NOT
+# react to a gas shock within the same month, while gas can react to an Italian shock.
+# Ordering does not change coefficients, roots, residuals or Granger tests, only the IRFs.
+itang_VAR_rev  <- cbind(dl_ita_SA, dl_ng_SA)
+itang_var1_rev <- VAR(itang_VAR_rev[4:141, ], p = 1, type = "const")
+
+ita_ng_rev.irf <- irf(itang_var1_rev, impulse = "dl_ng_SA", response = "dl_ita_SA", seed = 2026)
+plot(ita_ng_rev.irf)
+ng_ita_rev.irf <- irf(itang_var1_rev, impulse = "dl_ita_SA", response = "dl_ng_SA", seed = 2026)
+plot(ng_ita_rev.irf)
+# INTERPRET: the significant month-0 response switches direction with the ordering:
+#   gas first:   gas -> Italy = 0.118 at h = 0 (significant), Italy -> gas = 0 by construction
+#   Italy first: Italy -> gas = 0.143 at h = 0 (significant), gas -> Italy = 0 by construction
+# From month 1 onward nothing is significant in either ordering.
+# So the strong same-month co-movement (residual corr. = 0.78) is robust, but its DIRECTION
+# is not identified by the data; it comes from the ordering assumption.
+# Gas first is preferred on economic grounds (one country is unlikely to move the EU gas price).
