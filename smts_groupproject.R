@@ -1,4 +1,5 @@
-setwd("~/corvinus/semester5/Statistical Methods for Time Series Analysis/groupproject")
+# Set working directory to the folder containing this script and the CSV files before running
+#setwd("~/corvinus/semester5/Statistical Methods for Time Series Analysis/groupproject")
 #setwd("C:/Users/david/OneDrive - Corvinus University of Budapest/Class documents/5. Semester/Statistical methods for Time Series/timeseries-project-main/timeseries-project-main")
 rm(list = ls())    # delete all variables from memory
 cat("\014")    # clean result window (Ctrl + L
@@ -935,7 +936,7 @@ eq_dita_itang <- dynlm(dl_ita_SA ~ 1 + L(resid_itang_ts, 1) + L(dl_ita_SA, 1:4) 
 
 # Examine coefficient significance
 summary(eq_dita_itang)
-# L(resid_hunng_ts, 1) value is -0.0882 and the p value is 0.326
+# L(resid_itang_ts, 1) value is -0.0882 and the p value is 0.326
 # Not significant at any level
 # All short-run coefficients are individually insignificant at 5%.
 
@@ -958,7 +959,7 @@ eq_dng_itang <- dynlm(dl_ng_SA ~ 1 + L(resid_itang_ts, 1) + L(dl_ita_SA, 1:4) + 
 
 # Examine coefficient significance
 summary(eq_dng_itang)
-# L(resid_hunng_ts, 1) value is -0.1382 and the p value is 0.202 
+# L(resid_itang_ts, 1) value is 0.1382 and the p value is 0.202 
 # Statistically insignificant.
 # All short-run coefficients are individually insignificant at 5%.
 
@@ -984,7 +985,7 @@ eq_dfin_finng <- dynlm(dl_fin_SA ~ 1 + L(resid_finng_ts, 1) + L(dl_fin_SA, 1:4) 
 # Examine coefficient significance
 summary(eq_dfin_finng)
 
-# L(resid_hunng_ts, 1) value is -0.3384 and the p value is 0.0014 
+# L(resid_finng_ts, 1) value is -0.3385 and the p value is 0.0014 
 # Statistically significant at 1%
 # Approximately 33.85% of the previous equilibrium deviation is corrected through electricity prices, other terms held constant.
 # All short-run coefficients are individually insignificant at 5%
