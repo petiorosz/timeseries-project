@@ -1,5 +1,5 @@
-#setwd("~/corvinus/semester5/Statistical Methods for Time Series Analysis/groupproject")
-setwd("C:/Users/david/OneDrive - Corvinus University of Budapest/Class documents/5. Semester/Statistical methods for Time Series/timeseries-project-main/timeseries-project-main")
+setwd("~/corvinus/semester5/Statistical Methods for Time Series Analysis/groupproject")
+#setwd("C:/Users/david/OneDrive - Corvinus University of Budapest/Class documents/5. Semester/Statistical methods for Time Series/timeseries-project-main/timeseries-project-main")
 rm(list = ls())    # delete all variables from memory
 cat("\014")    # clean result window (Ctrl + L
 
@@ -412,16 +412,18 @@ hun_ar2 <- Arima(dl_hun_SA, c(2,0,0))
 hun_ar12 <- Arima(dl_hun_SA, c(12,0,0))
 hun_ma1 <- Arima(dl_hun_SA, c(0,0,1))
 hun_ma2 <- Arima(dl_hun_SA, c(0,0,2))
+hun_ma3 <- Arima(dl_hun_SA, c(0,0,3))
 hun_arma11 <- Arima(dl_hun_SA, c(1,0,1))
 hun_arma12 <- Arima(dl_hun_SA, c(1,0,2))
+hun_arma13 <- Arima(dl_hun_SA, c(1,0,3))
 hun_arma21 <- Arima(dl_hun_SA, c(2,0,1))
 hun_arma22 <- Arima(dl_hun_SA, c(2,0,2))
 hun_arma23 <- Arima(dl_hun_SA, c(2,0,3))
 
-cbind(AIC(hun_ar1,hun_ar2,hun_ma1,hun_ma2,hun_arma11,hun_arma12,hun_arma21,hun_arma22,hun_arma23,hun_ar12),
-      BIC(hun_ar1,hun_ar2,hun_ma1,hun_ma2,hun_arma11,hun_arma12,hun_arma21,hun_arma22,hun_arma23,hun_ar12))
+cbind(AIC(hun_ar1,hun_ar2,hun_ma1,hun_ma2,hun_ma3,hun_arma11,hun_arma12,hun_arma13,hun_arma21,hun_arma22,hun_arma23,hun_ar12),
+      BIC(hun_ar1,hun_ar2,hun_ma1,hun_ma2,hun_ma3,hun_arma11,hun_arma12,hun_arma13,hun_arma21,hun_arma22,hun_arma23,hun_ar12))
 
-# AIC and BIC both select AR(2)
+# AIC selects MA(3), ARMA(1,3) and AR(2), but BIC selects AR(2) so we go with it
 
 library(tseries)
 
@@ -477,7 +479,7 @@ jarque.bera.test(resid(ita_arma22))
 hist(resid(ita_arma22)) # Jarque-Bera rejects normality due to outliers/heavy tails (separate from white noise/autocorrelation check)
 
 # ARMA(2,2) fits with significant coefficients and passes BG(12),
-# but ARMA modelling is inconclusive due to no autocorrelation in the residuals in the pre-check
+# but ARMA modelling is inconclusive due to no autocorrelation in the pre-check
 
 ### Finland --------------------------------------------------------------------
 # White Noise Pre-Check (Workflow 2, Step 2.1)
