@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 setwd("~/corvinus/semester5/Statistical Methods for Time Series Analysis/groupproject")
 #setwd("C:/Users/david/OneDrive - Corvinus University of Budapest/Class documents/5. Semester/Statistical methods for Time Series/timeseries-project-main/timeseries-project-main")
 rm(list = ls())    # delete all variables from memory
@@ -1190,4 +1189,3 @@ plot(ng_ita_rev.irf)
 # So the strong same-month co-movement (residual corr. = 0.78) is robust, but its DIRECTION
 # is not identified by the data; it comes from the ordering assumption.
 # Gas first is preferred on economic grounds (one country is unlikely to move the EU gas price).
->>>>>>> c25c02c227b6db6aa8fe6fe4605e4422d2673b61
