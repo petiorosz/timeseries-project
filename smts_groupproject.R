@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 setwd("~/corvinus/semester5/Statistical Methods for Time Series Analysis/groupproject")
 #setwd("C:/Users/david/OneDrive - Corvinus University of Budapest/Class documents/5. Semester/Statistical methods for Time Series/timeseries-project-main/timeseries-project-main")
 rm(list = ls())    # delete all variables from memory
@@ -858,20 +859,19 @@ summary(eg_finng)
 # Finland rejects non stationary residuals more strongly. High deviations but very quick recovery
 # Italy shows tighter fit but cannot be confirmed as cointegrated.
 
-
-
 # ==============================================================================
-# 6. Error Correction Model (ECM) — ONLY for Cointegrated Pairs (Step 4.4) =====
+# 6. Error Correction Model (ECM) (Workflow 4, Step 4.4) =======================
 # ==============================================================================
-# Execute / report a pair below ONLY if Engle-Granger and/or ca.po confirm cointegration!
-# INTERPRETATION CRITERIA (u_{t-1} = y_{t-1} - b0 - b1 * x_{t-1}):
-#   - In electricity equation (dy): coef on L(resid_*_ts, 1) must be NEGATIVE & significant (p < 0.05)
-#     for electricity to adjust back toward long-run equilibrium.
-#   - In gas equation (dx): coef on L(resid_*_ts, 1) must be POSITIVE & significant (p < 0.05)
-#     for gas to adjust back toward long-run equilibrium (if insignificant, gas is weakly exogenous).
+# ECM on first-differenced SA log series with lagged ECT and 4 monthly lags.
+# Hungary/Finland: cointegration confirmed. Italy: mixed evidence -> ECM check.
+# INTERPRETATION CRITERIA for EVERY pair below:
+#   - Electricity equation: negative & significant ECT -> equilibrium adjustment.
+#   - Gas equation: positive & significant ECT -> equilibrium adjustment
+#     (given positive long-run elasticity).
+#   - Insignificant ECT: insufficient evidence of adjustment.
 #   - bgtest(..., order = 12): H0: no residual autocorrelation (want p > 0.05).
-#   - Optional pruning: drop insignificant short-run lags ONLY after confirming joint insignificance
-#     with car::linearHypothesis() (H0: listed coefs all 0; keep lags if p < 0.05).
+#   - linearHypothesis(): H0: tested short-run coefficients are jointly zero.
+#     Reject if p < 0.05 -> joint exclusion is not supported.
 
 library(dynlm)
 library(car)
@@ -881,50 +881,152 @@ resid_itang_ts <- ts(resid_itang, start = c(2015, 1), frequency = 12)
 resid_finng_ts <- ts(resid_finng, start = c(2015, 1), frequency = 12)
 
 ### Hungary - EU Gas ECM -------------------------------------------------------
+
+### Hungary - Electricity equation
 eq_dhun_hunng <- dynlm(dl_hun_SA ~ 1 + L(resid_hunng_ts, 1) + L(dl_hun_SA, 1:4) + L(dl_ng_SA, 1:4))
+
+#Examine coefficient significance
 summary(eq_dhun_hunng)
+# L(resid_hunng_ts, 1) =  -0.1407 and p value = 0.0576 - 
+# significant at 10% level but not at 5% 
+# L(dl_hun_sa, 1:4)2 - Second electricity price lag significant at 5% level
+
+# Residual diagnostics
 bgtest(resid(eq_dhun_hunng) ~ 1, order = 12)
-# INTERPRET: check sign/significance of L(resid_hunng_ts, 1) (< 0, p < 0.05) & bgtest p > 0.05
 
-# Optional lag pruning template (uncomment & edit with insignificant lag names from summary):
-# car::linearHypothesis(eq_dhun_hunng, c("L(dl_hun_SA, 1:4)4 = 0", "L(dl_ng_SA, 1:4)4 = 0"))
+# Joint test of seven potentially redundant short-run coefficients
+car::linearHypothesis(
+  eq_dhun_hunng,
+  c(
+    paste0("L(dl_hun_SA, 1:4)", c(1, 3, 4), " = 0"),
+    paste0("L(dl_ng_SA, 1:4)", 1:4, " = 0")
+  )
+)
+#p = 0.2061
+# Fail to reject joint exclusion of seven short-run coefficients.
+# Unrestricted model retained as baseline.
 
+### Hungary - Natural gas equation
 eq_dng_hunng <- dynlm(dl_ng_SA ~ 1 + L(resid_hunng_ts, 1) + L(dl_hun_SA, 1:4) + L(dl_ng_SA, 1:4))
-summary(eq_dng_hunng)
-bgtest(resid(eq_dng_hunng) ~ 1, order = 12)
-# INTERPRET: check sign/significance of L(resid_hunng_ts, 1) (> 0, p < 0.05) & bgtest p > 0.05
 
-# car::linearHypothesis(eq_dng_hunng, c("L(dl_hun_SA, 1:4)4 = 0", "L(dl_ng_SA, 1:4)4 = 0"))
+#Examine coefficient significance
+summary(eq_dng_hunng)
+
+# L(resid_hunng_ts, 1) value is 0.0836 and the p value is 0.254 
+# Not significant at any level
+# All short-run coefficients are individually insignificant at 5%.
+
+bgtest(resid(eq_dng_hunng) ~ 1, order = 12)
+
+# Joint test of all eight short-run coefficients
+car::linearHypothesis(
+  eq_dng_hunng,
+  c(
+    paste0("L(dl_hun_SA, 1:4)", 1:4, " = 0"),
+    paste0("L(dl_ng_SA, 1:4)", 1:4, " = 0")))
+# P value is 0.2413 
+# Fail to reject H0 at 5%
+# Insufficient evidence of overall short-run joint significance.
 
 ### Italy - EU Gas ECM ---------------------------------------------------------
-eq_dita_itang <- dynlm(dl_ita_SA ~ 1 + L(resid_itang_ts, 1) + L(dl_ita_SA, 1:4) + L(dl_ng_SA, 1:4))
-summary(eq_dita_itang)
-bgtest(resid(eq_dita_itang) ~ 1, order = 12)
-# INTERPRET: check sign/significance of L(resid_itang_ts, 1) (< 0, p < 0.05) & bgtest p > 0.05
 
-# car::linearHypothesis(eq_dita_itang, c("L(dl_ita_SA, 1:4)4 = 0", "L(dl_ng_SA, 1:4)4 = 0"))
+### Italy - Electricity equation 
+
+eq_dita_itang <- dynlm(dl_ita_SA ~ 1 + L(resid_itang_ts, 1) + L(dl_ita_SA, 1:4) + L(dl_ng_SA, 1:4))
+
+# Examine coefficient significance
+summary(eq_dita_itang)
+# L(resid_hunng_ts, 1) value is -0.0882 and the p value is 0.326
+# Not significant at any level
+# All short-run coefficients are individually insignificant at 5%.
+
+# Residual diagnostics
+bgtest(resid(eq_dita_itang) ~ 1, order = 12)
+
+# Joint test of all eight short-run coefficients
+car::linearHypothesis(
+  eq_dita_itang,
+  c(
+    paste0("L(dl_ita_SA, 1:4)", 1:4, " = 0"),
+    paste0("L(dl_ng_SA, 1:4)", 1:4, " = 0")))
+# P value is 0.6045 
+# Fail to reject H0 at 5%
+# Insufficient evidence of overall short-run joint significance.
+
+### Italy - Natural gas equation
 
 eq_dng_itang <- dynlm(dl_ng_SA ~ 1 + L(resid_itang_ts, 1) + L(dl_ita_SA, 1:4) + L(dl_ng_SA, 1:4))
-summary(eq_dng_itang)
-bgtest(resid(eq_dng_itang) ~ 1, order = 12)
-# INTERPRET: check sign/significance of L(resid_itang_ts, 1) (> 0, p < 0.05) & bgtest p > 0.05
 
-# car::linearHypothesis(eq_dng_itang, c("L(dl_ita_SA, 1:4)4 = 0", "L(dl_ng_SA, 1:4)4 = 0"))
+# Examine coefficient significance
+summary(eq_dng_itang)
+# L(resid_hunng_ts, 1) value is -0.1382 and the p value is 0.202 
+# Statistically insignificant.
+# All short-run coefficients are individually insignificant at 5%.
+
+# Residual diagnostics
+bgtest(resid(eq_dng_itang) ~ 1, order = 12)
+
+# Joint test of all eight short-run coefficients
+car::linearHypothesis(
+  eq_dng_itang,
+  c(
+    paste0("L(dl_ita_SA, 1:4)", 1:4, " = 0"),
+    paste0("L(dl_ng_SA, 1:4)", 1:4, " = 0")))
+# P value is 0.3544 
+# Fail to reject H0 at 5%.
+# Insufficient evidence of overall short-run joint significance.
 
 ### Finland - EU Gas ECM -------------------------------------------------------
-eq_dfin_finng <- dynlm(dl_fin_SA ~ 1 + L(resid_finng_ts, 1) + L(dl_fin_SA, 1:4) + L(dl_ng_SA, 1:4))
-summary(eq_dfin_finng)
-bgtest(resid(eq_dfin_finng) ~ 1, order = 12)
-# INTERPRET: check sign/significance of L(resid_finng_ts, 1) (< 0, p < 0.05) & bgtest p > 0.05
 
-# car::linearHypothesis(eq_dfin_finng, c("L(dl_fin_SA, 1:4)4 = 0", "L(dl_ng_SA, 1:4)4 = 0"))
+### Finland - Electricity equation
+
+eq_dfin_finng <- dynlm(dl_fin_SA ~ 1 + L(resid_finng_ts, 1) + L(dl_fin_SA, 1:4) + L(dl_ng_SA, 1:4))
+
+# Examine coefficient significance
+summary(eq_dfin_finng)
+
+# L(resid_hunng_ts, 1) value is -0.3384 and the p value is 0.0014 
+# Statistically significant at 1%
+# Approximately 33.85% of the previous equilibrium deviation is corrected through electricity prices, other terms held constant.
+# All short-run coefficients are individually insignificant at 5%
+
+# Residual diagnostics
+bgtest(resid(eq_dfin_finng) ~ 1, order = 12)
+
+# Joint test of all eight short-run coefficients
+car::linearHypothesis(
+  eq_dfin_finng,
+  c(
+    paste0("L(dl_fin_SA, 1:4)", 1:4, " = 0"),
+    paste0("L(dl_ng_SA, 1:4)", 1:4, " = 0")))
+# P value is 0.2006 
+# Fail to reject H0 at 5%.
+# Insufficient evidence of overall short-run joint significance.
+
+### Finland - Natural gas equation
 
 eq_dng_finng <- dynlm(dl_ng_SA ~ 1 + L(resid_finng_ts, 1) + L(dl_fin_SA, 1:4) + L(dl_ng_SA, 1:4))
-summary(eq_dng_finng)
-bgtest(resid(eq_dng_finng) ~ 1, order = 12)
-# INTERPRET: check sign/significance of L(resid_finng_ts, 1) (> 0, p < 0.05) & bgtest p > 0.05
 
-# car::linearHypothesis(eq_dng_finng, c("L(dl_fin_SA, 1:4)4 = 0", "L(dl_ng_SA, 1:4)4 = 0"))
+# Examine coefficient significance
+summary(eq_dng_finng)
+
+# L(resid_hunng_ts, 1) value is -0.0.257 and the p value is 0.0014 
+# Statistically insignificant.
+# L(dl_fin_SA, 1:4)3 - third Finish electricity lag is significant at 10% (p = 0.0899) but not at 5%
+# All short-run coefficients are individually insignificant at 5%.
+
+# Residual diagnostics
+bgtest(resid(eq_dng_finng) ~ 1, order = 12)
+
+# Joint test of all eight short-run coefficients
+car::linearHypothesis(
+  eq_dng_finng,
+  c(
+    paste0("L(dl_fin_SA, 1:4)", 1:4, " = 0"),
+    paste0("L(dl_ng_SA, 1:4)", 1:4, " = 0")))
+# P value is 0.298
+# Fail to reject H0 at 5%.
+# Insufficient evidence of overall short-run joint significance.
 
 # ==============================================================================
 # 7. VAR, Granger Causality & IRFs — ONLY for NON-Cointegrated Pairs (Wf 3) ====
@@ -1088,3 +1190,4 @@ plot(ng_ita_rev.irf)
 # So the strong same-month co-movement (residual corr. = 0.78) is robust, but its DIRECTION
 # is not identified by the data; it comes from the ordering assumption.
 # Gas first is preferred on economic grounds (one country is unlikely to move the EU gas price).
+>>>>>>> c25c02c227b6db6aa8fe6fe4605e4422d2673b61
